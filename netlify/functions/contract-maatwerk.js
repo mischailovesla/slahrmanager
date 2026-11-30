@@ -37,7 +37,13 @@ exports.handler = beveiligd('contract-maatwerk', async (event, g) => {
     const SI = require('./_lib/salarisinzage'), magZien = await SI.mag(g.email);
     const rijen = (await SI.schermVoor(g.email, await S.getBrieven())).filter(r => r.categorie === CATEGORIE).map(r => ({ rij: r.rij, naam: r.naam, email: r.email, bv: r.bv, onderwerp: r.onderwerp, verzenddatum: r.verzenddatum, status: r.status }));
     const winkels = Object.keys(C.WINKEL_BV_MAP).map(k => Object.assign({ code: k }, C.WINKEL_BV_MAP[k]));
-    return { rijen, winkels, salarisInzage: magZien };
+    // v0.60.0: wie van kantoor kan namens de vertegenwoordiger tekenen = iedereen met een ingestelde 'Mijn handtekening'
+    let ondertekenaars = [];
+    try {
+      const { data } = await require('./_lib/auth').admin().from('hr_instellingen').select('sleutel,waarde').like('sleutel', 'handtekening:%');
+      ondertekenaars = (data || []).filter(r => r.waarde && r.waarde.png && r.waarde.naam).map(r => ({ email: String(r.sleutel).slice('handtekening:'.length), naam: r.waarde.naam, functie: r.waarde.functie || '' }));
+    } catch (e) { console.warn('ondertekenaars:', e.message); }
+    return { rijen, winkels, salarisInzage: magZien, ondertekenaars, ikEmail: g.email };
   }
   const p = body(event), actie = String(p.actie || 'controle');
   if (actie === 'formulier') {   // v0.35.0: verstuurd contract terugzetten in het formulier ("Opnieuw gebruiken")
@@ -49,16 +55,21 @@ exports.handler = beveiligd('contract-maatwerk', async (event, g) => {
     return { formulier: Object.assign(f, { email: r.email }), winkel: w, verstuurd: r.verzenddatum };
   }
   if (actie !== 'controle') p._huisregels = await require('./_lib/shiftbasetemplates').huisregels();   // v0.34.0: centrale huisregels
+  // v0.60.0: wie tekent namens de werkgever? 'jop' = vaste i.o.-handtekening, een e-mailadres = die collega (Mijn handtekening), 'uit' = niet digitaal
+  const teken = String(p.teken || (p.werkgeverTekent ? 'jop' : 'uit'));
+  if (teken === 'uit') p.werkgeverTekent = false;
+  let png = null;
+  if (p.werkgeverTekent && actie !== 'controle') {
+    if (teken === 'jop') png = require('./_lib/brieftemplates').handtekening();
+    else {
+      const h = await require('./_lib/handtekening').van(teken).catch(() => null);
+      if (h && h.png) { png = h.png; p._tekenNaam = h.naam; }
+    }
+    if (!png) throw new Error('Er is geen handtekening beschikbaar van de gekozen ondertekenaar. Kies iemand anders, of zet "Niet digitaal" aan en teken op papier. Eigen handtekening instellen kan via Mijn handtekening.');
+  }
   const b = CM.bouw(p);
   if (actie === 'controle') return { fouten: b.fouten, let_op: b.let_op, samenvatting: b.samenvatting };
   if (b.fouten.length) throw new Error(b.fouten.join(' '));
-  // v0.41.0: digitale handtekening werkgever — van Jop (vaste vertegenwoordiger), anders die van de verzender (Mijn handtekening)
-  let png = null;
-  if (b.c.werkgeverTekent) {
-    if (/jop/i.test(b.c.vertegenwoordiger)) png = require('./_lib/brieftemplates').handtekening();
-    else { try { png = (await require('./_lib/handtekening').van(g.email)).png; } catch (e) { png = null; } }
-    if (!png) throw new Error('Er is geen handtekening van ' + b.c.vertegenwoordiger + ' beschikbaar. Zet "Werkgever tekent digitaal" uit, of stel je handtekening in via Mijn handtekening.');
-  }
   const pdf = await P.maakOpgemaakteBrief(b.tekst, { titel: b.titel, handtekening: png });
   const bestandsnaam = 'Arbeidsovereenkomst_' + D.veiligeNaam(b.c.naam) + '.pdf';
   if (actie === 'pdf') {

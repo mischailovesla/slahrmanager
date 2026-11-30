@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.60.0', datum: '30-11-2026', titel: 'Contract op maat: kies wie namens de werkgever tekent', punten: [
+    'In plaats van het vinkje <b>Werkgever tekent digitaal</b> staat er nu een keuze <b>Wie tekent namens de werkgever?</b>: de standaard handtekening i.o. Jop, een collega met een ingestelde handtekening (Mijn handtekening) of niet digitaal.',
+    'De naam van de vertegenwoordiger (Jop) blijft in het contract staan. Tekent een collega, dan staat er onder de handtekening <b>i.o. [naam]</b>.'
+  ] },
   { nummer: '0.59.0', datum: '30-11-2026', titel: 'Contract op maat: functie kiezen, referentiecode volgt', punten: [
     'Bij <b>Functie</b> kies je nu uit een lijst (Store Manager, Junior Store Manager, Sla maker). De <b>referentiefunctie</b> (A.5.I / A.4.I / A.3.I) wordt er automatisch bij gezet.',
     'Staat de functie er niet tussen? Kies <b>Anders…</b> en typ de functie en referentiecode zelf in.'

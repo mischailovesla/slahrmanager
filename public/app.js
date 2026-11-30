@@ -4659,7 +4659,7 @@
       naam: g('cm-naam').value.trim(), email: g('cm-email').value.trim(), adres: g('cm-adres').value.trim(), postcodePlaats: g('cm-pcp').value.trim(),
       geboortedatum: g('cm-gebdat').value.trim(), geboorteplaats: g('cm-gebpl').value.trim(), bsn: g('cm-bsn').value.trim(), iban: g('cm-iban').value.trim(),
       bv: w.bv || '', bvAdres: w.adres || '', standplaats: '', vertegenwoordiger: g('cm-vert').value.trim(),
-      functie: cmFunctieLees(), referentie: g('cm-ref').value.trim(), basis: g('cm-basis').value, werkgeverTekent: g('cm-wgteken').checked,
+      functie: cmFunctieLees(), referentie: g('cm-ref').value.trim(), basis: g('cm-basis').value, werkgeverTekent: g('cm-teken').value !== 'uit', teken: g('cm-teken').value,
       soort: g('cm-soort').value, startdatum: g('cm-start').value, maanden: g('cm-maanden').value, einddatum: g('cm-eind').value,
       proeftijd: g('cm-proef').value, opzegWn: g('cm-opzeg').value,
       vorm: f1.vorm, uren: f1.uren, loonsoort: f1.loon, bedrag: f1.bedrag,
@@ -4687,6 +4687,10 @@
     cmData = d.rijen; cmWinkels = d.winkels || [];
     var sel = g('cm-winkel');
     if (!sel.options.length) sel.innerHTML = '<option value="">— kies de winkel —</option>' + cmWinkels.map(function (w) { return '<option value="' + esc(w.code) + '">' + esc(w.naam) + ' · ' + esc(w.bv) + '</option>'; }).join('');
+    // v0.60.0: kies wie van kantoor tekent namens de vertegenwoordiger (collega's met een ingestelde handtekening)
+    var ts = g('cm-teken'), huidig = ts.value;
+    ts.innerHTML = '<option value="jop">Standaard handtekening i.o. Jop</option>' + (d.ondertekenaars || []).map(function (o) { return '<option value="' + esc(o.email) + '">' + esc(o.naam) + (o.functie ? ' (' + esc(o.functie) + ')' : '') + ' — i.o. de vertegenwoordiger' + (o.email === d.ikEmail ? ' · ik' : '') + '</option>'; }).join('') + '<option value="uit">Niet digitaal (zelf printen en tekenen)</option>';
+    ts.value = Array.prototype.some.call(ts.options, function (o) { return o.value === huidig; }) ? huidig : 'jop';
     g('cm-count').textContent = cmData.length;
     g('cm-body').innerHTML = cmData.length ? cmData.map(function (r) { return '<tr><td><strong>' + esc(r.naam) + '</strong><br><small>' + esc(r.email) + '</small></td><td>' + esc(r.bv) + '</td><td>' + esc(r.onderwerp) + '</td><td>' + esc(r.verzenddatum) + '</td><td>' + (d.salarisInzage === false ? '<span class="lay-sub" title="Alleen voor personen met salarisinzage">🔒</span>' : '<button class="btn bd bsm" title="Zet dit contract terug in het formulier om het aan te passen en opnieuw te versturen" onclick="cmHergebruik(' + Number(r.rij) + ')">✎ Opnieuw gebruiken</button>') + '</td></tr>'; }).join('')
       : '<tr><td colspan="5" style="color:#999">Nog geen contracten op maat verstuurd.</td></tr>';
@@ -4700,7 +4704,7 @@
     z('cm-bsn', ''); z('cm-iban', '');
     if (d.winkel) { z('cm-winkel', d.winkel); cmFulltime(); }
     else toast('Werkgever ' + f.bv + ' niet gevonden in de lijst: kies de winkel zelf', 'err');
-    z('cm-vert', f.vertegenwoordiger); z('cm-basis', f.basis || 'sm'); g('cm-wgteken').checked = !!f.werkgeverTekent; cmFunctieZet(f.functie); z('cm-ref', f.referentie);
+    z('cm-vert', f.vertegenwoordiger); z('cm-basis', f.basis || 'sm'); g('cm-teken').value = f.werkgeverTekent ? 'jop' : 'uit'; cmFunctieZet(f.functie); z('cm-ref', f.referentie);
     z('cm-soort', f.soort); z('cm-start', f.startdatum); z('cm-maanden', f.maanden); z('cm-eind', f.einddatum); z('cm-proef', f.proeftijd); z('cm-opzeg', f.opzegWn);
     var fa = f.fasering || {};
     ['f1', 'f2'].forEach(function (k, i) { var x = (i ? fa.fase2 : fa.fase1) || {}; z('cm-' + k + '-vorm', x.vorm || 'vast'); if (x.uren) z('cm-' + k + '-uren', x.uren); z('cm-' + k + '-loon', x.loon || 'maand'); z('cm-' + k + '-bedrag', x.bedrag); });

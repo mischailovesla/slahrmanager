@@ -101,7 +101,7 @@ function lees(p) {
     soort, start, maanden, eind, proeftijd: parseInt(p.proeftijd, 10) || 0, opzegWn: parseInt(p.opzegWn, 10) || 1,
     fasering, fasen,
     basis: ['sm', 'junior', 'slamaker'].includes(p.basis) ? p.basis : 'sm',   // v0.41.0: welke Shiftbase-master de basis is
-    werkgeverTekent: !!p.werkgeverTekent, tekenDatum: String(p._tekenDatum || '').trim(),   // v0.41.0: digitale handtekening werkgever
+    werkgeverTekent: !!p.werkgeverTekent, tekenDatum: String(p._tekenDatum || '').trim(), tekenNaam: String(p._tekenNaam || '').trim(),   // v0.41.0: digitale handtekening werkgever
     ns: p.ns && p.ns.aan ? { klasse: String(p.ns.klasse) === '1' ? 'eerste' : 'tweede', prive: !!p.ns.prive, ingang: parseDatum(p.ns.ingang) || start } : null,
     extra: String(p.extra || '').replace(/\r/g, '').trim()
   };
@@ -239,7 +239,7 @@ function bouw(p) {
   // Ondertekening: werkgever op een lijn van underscores, werknemer op puntjes — P.maakOpgemaakteBrief zet de digitale
   // handtekening van de medewerker op de eerste puntjesregel ná een regel met "de werknemer".
   // v0.41.0: werkgever tekent digitaal → {{HANDTEKENING}} (PNG via de PDF-optie handtekening) + datum van versturen
-  tekst += '\n\n\n**' + c.bv + '**\n' + c.vertegenwoordiger + (c.werkgeverTekent ? '\n\n{{HANDTEKENING}}\nDatum: ' + (c.tekenDatum || nl(new Date())) : '\n\n\n______________________________\nDatum:') + '\n\n\n**De werknemer**\n' + c.naam + '\n\n\n................................................\nDatum:';
+  tekst += '\n\n\n**' + c.bv + '**\n' + c.vertegenwoordiger + (c.werkgeverTekent ? '\n\n{{HANDTEKENING}}' + (c.tekenNaam && c.tekenNaam !== c.vertegenwoordiger ? '\ni.o. ' + c.tekenNaam : '') + '\nDatum: ' + (c.tekenDatum || nl(new Date())) : '\n\n\n______________________________\nDatum:') + '\n\n\n**De werknemer**\n' + c.naam + '\n\n\n................................................\nDatum:';
   tekst += '\n\n\n**BIJLAGE: HUISREGELS SLA**\n\nWe hebben er niet heel veel, maar de huisregels die we hebben vinden we ook echt heel belangrijk. Wat zijn de huisregels ook alweer?\n\n' + (Array.isArray(p._huisregels) && p._huisregels.length ? p._huisregels : HUISREGELS).map(h => '- ' + h).join('\n');
 
   const vormTekst = f => (f.vorm === 'oproep' ? '0 uren' : String(f.uren).replace('.', ',') + ' u/wk') + ', ' + (f.loon === 'maand' && f.uren > 0 && f.uren < ft ? euro(naarRato(f.bedrag, f.uren, ft)) + '/mnd (fulltime ' + euro(f.bedrag) + ')' : euro(f.bedrag) + (f.loon === 'uur' ? '/uur' : '/mnd'));
