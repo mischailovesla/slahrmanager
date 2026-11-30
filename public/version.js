@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.59.0', datum: '30-11-2026', titel: 'Contract op maat: functie kiezen, referentiecode volgt', punten: [
+    'Bij <b>Functie</b> kies je nu uit een lijst (Store Manager, Junior Store Manager, Sla maker). De <b>referentiefunctie</b> (A.5.I / A.4.I / A.3.I) wordt er automatisch bij gezet.',
+    'Staat de functie er niet tussen? Kies <b>Anders…</b> en typ de functie en referentiecode zelf in.'
+  ] },
   { nummer: '0.58.0', datum: '27-11-2026', titel: 'Declaraties: IBAN met één klik kopiëren', punten: [
     'Bij elke declaratie staat naast het IBAN nu een <b>⧉</b>-knop. Klik erop (of op het IBAN zelf) en het rekeningnummer staat zonder spaties op je klembord, klaar om in je bankapp te plakken.'
   ] },

@@ -4625,12 +4625,29 @@
     if (fas && g('cm-f1-tot').value) { var p = g('cm-f1-tot').value.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + 1); g('cm-fase2-kop').textContent = 'Fase 2 — met ingang van ' + d.toLocaleDateString('nl-NL'); }
     else g('cm-fase2-kop').textContent = 'Fase 2';
   }
+  // v0.59.0: functie kiezen uit een lijst → referentiefunctie (Handboek Horeca) komt er automatisch bij; "Anders" = vrij invullen
+  var CM_FUNCTIES = [{ naam: 'Store Manager', ref: 'A.5.I' }, { naam: 'Junior Store Manager', ref: 'A.4.I' }, { naam: 'Sla maker', ref: 'A.3.I' }];
+  function cmFunctieLees() { var v = g('cm-functie').value; return v === 'anders' ? g('cm-functie-anders').value.trim() : v; }
+  function cmFunctieZet(naam, ref) {
+    var sel = g('cm-functie'), an = g('cm-functie-anders'), n = String(naam || '').trim();
+    var f = CM_FUNCTIES.find(function (x) { return x.naam.toLowerCase() === n.toLowerCase(); });
+    if (f) { sel.value = f.naam; an.value = ''; if (ref == null) ref = f.ref; }
+    else if (n) { sel.value = 'anders'; an.value = n; }
+    an.style.display = sel.value === 'anders' ? '' : 'none';
+    if (ref != null && !g('cm-ref').disabled) g('cm-ref').value = ref;
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'cm-functie') return;
+    if (e.target.value === 'anders') { g('cm-functie-anders').style.display = ''; g('cm-functie-anders').focus(); if (!g('cm-ref').disabled) g('cm-ref').value = ''; }
+    else cmFunctieZet(e.target.value);
+    if (typeof cmControle === 'function') cmControle();
+  });
   // v0.41.0: basis-template kiezen → functie, referentiefunctie, contractvorm, loon en opzegtermijn voorinvullen (zoals de Shiftbase-masters)
   var CM_BASIS = { sm: { functie: 'Store Manager', ref: 'A.5.I', vorm: 'vast', uren: '38', loon: 'maand', opzeg: '2' }, junior: { functie: 'Junior Store Manager', ref: 'A.4.I', vorm: 'vast', uren: '38', loon: 'maand', opzeg: '2' }, slamaker: { functie: 'Sla maker', ref: 'A.3.I', vorm: 'oproep', uren: '', loon: 'uur', opzeg: '1' } };
   document.addEventListener('change', function (e) {
     if (!e.target || e.target.id !== 'cm-basis') return;
     var b = CM_BASIS[e.target.value]; if (!b) return;
-    g('cm-functie').value = b.functie; g('cm-ref').value = b.ref; g('cm-f1-vorm').value = b.vorm; if (b.uren) g('cm-f1-uren').value = b.uren; g('cm-f1-loon').value = b.loon; g('cm-opzeg').value = b.opzeg;
+    cmFunctieZet(b.functie, b.ref); g('cm-f1-vorm').value = b.vorm; if (b.uren) g('cm-f1-uren').value = b.uren; g('cm-f1-loon').value = b.loon; g('cm-opzeg').value = b.opzeg;
     if (typeof cmZicht === 'function') cmZicht(); if (typeof cmControle === 'function') cmControle();
     toast('Basis ' + b.functie + ': functie, referentiefunctie, contractvorm, loon en opzegtermijn ingevuld. Vul het bedrag nog in.', 'ok');
   });
@@ -4642,7 +4659,7 @@
       naam: g('cm-naam').value.trim(), email: g('cm-email').value.trim(), adres: g('cm-adres').value.trim(), postcodePlaats: g('cm-pcp').value.trim(),
       geboortedatum: g('cm-gebdat').value.trim(), geboorteplaats: g('cm-gebpl').value.trim(), bsn: g('cm-bsn').value.trim(), iban: g('cm-iban').value.trim(),
       bv: w.bv || '', bvAdres: w.adres || '', standplaats: '', vertegenwoordiger: g('cm-vert').value.trim(),
-      functie: g('cm-functie').value.trim(), referentie: g('cm-ref').value.trim(), basis: g('cm-basis').value, werkgeverTekent: g('cm-wgteken').checked,
+      functie: cmFunctieLees(), referentie: g('cm-ref').value.trim(), basis: g('cm-basis').value, werkgeverTekent: g('cm-wgteken').checked,
       soort: g('cm-soort').value, startdatum: g('cm-start').value, maanden: g('cm-maanden').value, einddatum: g('cm-eind').value,
       proeftijd: g('cm-proef').value, opzegWn: g('cm-opzeg').value,
       vorm: f1.vorm, uren: f1.uren, loonsoort: f1.loon, bedrag: f1.bedrag,
@@ -4683,7 +4700,7 @@
     z('cm-bsn', ''); z('cm-iban', '');
     if (d.winkel) { z('cm-winkel', d.winkel); cmFulltime(); }
     else toast('Werkgever ' + f.bv + ' niet gevonden in de lijst: kies de winkel zelf', 'err');
-    z('cm-vert', f.vertegenwoordiger); z('cm-basis', f.basis || 'sm'); g('cm-wgteken').checked = !!f.werkgeverTekent; z('cm-functie', f.functie); z('cm-ref', f.referentie);
+    z('cm-vert', f.vertegenwoordiger); z('cm-basis', f.basis || 'sm'); g('cm-wgteken').checked = !!f.werkgeverTekent; cmFunctieZet(f.functie); z('cm-ref', f.referentie);
     z('cm-soort', f.soort); z('cm-start', f.startdatum); z('cm-maanden', f.maanden); z('cm-eind', f.einddatum); z('cm-proef', f.proeftijd); z('cm-opzeg', f.opzegWn);
     var fa = f.fasering || {};
     ['f1', 'f2'].forEach(function (k, i) { var x = (i ? fa.fase2 : fa.fase1) || {}; z('cm-' + k + '-vorm', x.vorm || 'vast'); if (x.uren) z('cm-' + k + '-uren', x.uren); z('cm-' + k + '-loon', x.loon || 'maand'); z('cm-' + k + '-bedrag', x.bedrag); });
@@ -4722,7 +4739,7 @@
       g('cm-naam').value = m.naam || ''; g('cm-email').value = m.email || '';
       if (m.adres) { var a = m.adres.split(/,\s*/); g('cm-adres').value = a[0] || ''; g('cm-pcp').value = a.slice(1).join(', '); }
       if (m.winkelCode && cmWinkels.some(function (w) { return w.code === m.winkelCode; })) { g('cm-winkel').value = m.winkelCode; cmFulltime(); }
-      if (m.functie) g('cm-functie').value = m.functie;
+      if (m.functie) cmFunctieZet(m.functie);
       if (!m.email) toast('Geen e-mailadres in Shiftbase voor ' + m.naam + ' — vul handmatig in', 'err');
       cmControle();
     });
