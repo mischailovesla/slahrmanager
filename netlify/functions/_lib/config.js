@@ -219,8 +219,8 @@ module.exports = {
   CONTRACT_MAX_USERS: 40,
 
   // Batch C — Vastloners (Vastloners.gs v30.0 + claude/vastloners-configuratie.md)
-  VASTLONER_TREFWOORDEN: ['store manager', 'storemanager', 'shopmanager', 'bedrijfsleider'],
-  VASTLONER_NAMEN: ['Lisa Seidelt', 'Cassandra Liacos', 'Frida Csaszar', 'Joline van Wegen', 'Julia Vesseur', 'Anna Maeda', 'Viktoria Platthy', 'Sophie van den Broek', 'Maria-Daria Puia', 'Amber Tomas', 'Arle Koster', 'Puck Hermans'],
+  VASTLONER_TREFWOORDEN: ['store manager', 'storemanager', 'shopmanager', 'bedrijfsleider', 'junior manager', 'assistant manager', 'assistent manager'],
+  VASTLONER_NAMEN: ['Lisa Seidelt', 'Cassandra Liacos', 'Frida Csaszar', 'Joline van Wegen', 'Julia Vesseur', 'Anna Maeda', 'Viktoria Platthy', 'Sophie van den Broek', 'Maria-Daria Puia', 'Amber Tomas', 'Arle Koster', 'Puck Hermans', 'Róisín McGuinness', 'Sarah de Ruiter'],
   VASTLONER_EXTRA: [],        // e-mailadressen die altijd meetellen
   VASTLONER_UITSLUITEN: [],   // e-mailadressen die nooit meetellen
   // Verloftypes op Shiftbase absentee_option_id: categorie + loonconsequentie (hoofdregel wet; nog af te stemmen met salarisadministratie/CAO)
