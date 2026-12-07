@@ -204,6 +204,14 @@ async function controleer(hash) {
   const r = (data || [])[0]; if (!r) return { gevonden: false };
   return { gevonden: true, soort: r.getekend_hash === h ? 'ondertekend' : 'origineel', titel: r.titel, naam: r.naam, status: r.status, getekend: r.getekend_op ? stempel(r.getekend_op) : '' };
 }
+// v0.60.4: een afgerond/gearchiveerd dossier mag geen open ondertekenlink meer hebben (zelfde als de knop Intrekken)
+async function trekIn(soort, naam) {
+  if (!soort || !naam) return 0;
+  try {
+    const { data } = await admin().from('hr_ondertekening').update({ status: 'ingetrokken', code_hash: null }).eq('soort', soort).eq('naam', naam).eq('status', 'wacht').select('id');
+    return (data || []).length;
+  } catch (e) { console.warn('ondertekening intrekken:', e.message); return 0; }
+}
 // v0.53.2: tekenstatus per document voor de tabellen (Waarschuwingen, Eindtijd) + aantal automatische herinneringen
 const HERINNER_SLEUTEL = 'teken_herinneringen';
 const nlDag = x => x ? new Date(x).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }) : '';   // hr_instellingen: { <ondertekening-id>: ['jjjj-mm-dd', …] }
@@ -221,4 +229,4 @@ function koppel(lijst, r) {
   const eigen = (lijst || []).filter(x => normNaam(x.naam) === nn);
   return eigen.find(x => r.rij && x.rij === r.rij && (!dag || x.aangemaakt === dag)) || eigen.find(x => dag && x.aangemaakt === dag) || null;
 }
-module.exports = { HERINNER_SLEUTEL, statusVoor, koppel, maakOndertekend, MODUS, modusVan, KEUZE, aanmaken, openVoor, info, stuurCode, teken, overzicht, controleer, maskeer, sha };
+module.exports = { trekIn, HERINNER_SLEUTEL, statusVoor, koppel, maakOndertekend, MODUS, modusVan, KEUZE, aanmaken, openVoor, info, stuurCode, teken, overzicht, controleer, maskeer, sha };

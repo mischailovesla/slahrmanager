@@ -209,6 +209,7 @@ async function ontslagHerinneringen(droog) {
       try {
         await S.archiveerRij(id, 'automatisch: niet ondertekend na ' + C.ONTSLAG_ARCHIVEER_DAGEN + ' dagen', r.rij, r.naam, 'signalering');
         await require('./auth').logActie({ door: 'signalering', actie: 'archiveren', bron: 'ontslag', rij: r.rij, naam: r.naam, details: (r.type === 'aanzegging' ? 'Aanzegging' : 'Ontslagbevestiging') + ' niet ondertekend na ' + sindsVerzonden + ' dagen (' + (r.aantalHer || 0) + ' herinneringen) — automatisch gearchiveerd' });
+        try { await require('./ondertekening').trekIn('ontslag', r.naam); } catch (e) { /* link vervalt niet: HR kan handmatig intrekken */ }
         rap.gearchiveerd.push(item);
       } catch (e) { rap.fouten.push(r.naam + ' (archiveren): ' + e.message); }
       continue;
