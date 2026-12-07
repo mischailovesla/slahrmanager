@@ -21,11 +21,15 @@ const vandaag0 = () => { const d = new Date(new Date().toLocaleString('en-US', {
 const nuNL = () => require('./datum').stempel();
 const naamVan = u => ((u.first_name || '') + ' ' + (u.prefix ? u.prefix + ' ' : '') + (u.last_name || '')).replace(/\s+/g, ' ').trim();
 const rec1 = (rec, sleutel) => (rec && rec[sleutel]) || rec || {};
-// Personeelsnummer uit Shiftbase (veld "employee_id"; enkele varianten als vangnet). Leeg = niet ingevuld.
+// Personeelsnummer uit Shiftbase ("Employee nr" in de app). De API-veldnaam is niet gedocumenteerd, dus: eerst bekende namen,
+// daarna elk veld dat er qua naam op lijkt (alleen op de eigen User-velden; id's en e-mail tellen niet).
+const PNR_NAMEN = ['employee_nr', 'employee_id', 'employee_number', 'employee_no', 'employeenr', 'personnel_number', 'personnel_nr', 'payroll_number', 'payroll_nr', 'personeelsnummer', 'personeelsnr', 'staff_number'];
+const PNR_PATROON = /(employee|personeel|personnel|payroll|staff).*(nr|num|no|id)|^(nr|number|nummer)$/i;
 function pnrVan(u) {
-  for (const k of ['employee_id', 'employee_number', 'personnel_number', 'payroll_number', 'employeenumber']) {
-    const v = u && u[k]; if (v != null && String(v).trim() && String(v).trim() !== '0') return String(v).trim();
-  }
+  if (!u || typeof u !== 'object') return '';
+  const ok = v => v != null && typeof v !== 'object' && String(v).trim() && String(v).trim() !== '0';
+  for (const k of PNR_NAMEN) if (ok(u[k])) return String(u[k]).trim();
+  for (const k of Object.keys(u)) if (PNR_PATROON.test(k) && !/^(account|user|team|department|contract|manager)_id$/i.test(k) && ok(u[k])) return String(u[k]).trim();
   return '';
 }
 
@@ -124,7 +128,8 @@ function bouwContext(users, med) {
     const m = medById[uid];
     return teams.some(t => C.LOONRONDE_BUITEN_TEAMS.test(String(t.name))) || !!(m && C.LOONRONDE_BUITEN_TEAMS.test(String(m.winkelNaam || '')));
   };
-  return { byId, isVast, isUurloner, isBuiten, medById };
+  const eerste = (users || []).map(r => rec1(r, 'User')).find(u => u && u.id != null) || {};
+  return { byId, isVast, isUurloner, isBuiten, medById, userSleutels: Object.keys(eerste) };
 }
 function plaatsVan(dept, teamId, depNaam, teamNaam) {
   const code = (C.SB_DEPT_CODE || {})[dept];
@@ -169,7 +174,8 @@ function verwerkUren(tsLijst, ctx, teams, depts, p) {
   if (openAantal) waarschuwingen.push(openAantal + ' timesheet(s) met ' + String(r2(openUren)).replace('.', ',') + ' uur zijn nog niet goedgekeurd in Shiftbase; ze staan er wel in. Keur ze eerst goed (of af) voordat je de uitdraai doorstuurt.');
   // Mahdia importeert op personeelsnummer: wie er geen heeft staat niet goed in haar systeem
   const zonderPnr = [...new Set(regels.filter(r => !r.pnr).map(r => r.naam))];
-  if (zonderPnr.length) waarschuwingen.push(zonderPnr.length + ' medewerker(s) zonder personeelsnummer in Shiftbase (' + zonderPnr.slice(0, 8).join(', ') + (zonderPnr.length > 8 ? ' …' : '') + '). Vul het nummer aan bij de medewerker in Shiftbase of geef het door aan Mahdia.');
+  if (regels.length && zonderPnr.length === new Set(regels.map(r => r.naam)).size) waarschuwingen.push('Geen enkel personeelsnummer gevonden in de Shiftbase-gegevens. Beschikbare velden per medewerker: ' + (ctx.userSleutels || []).join(', ') + '. Geef deze lijst door, dan wijs ik het juiste veld aan.');
+  else if (zonderPnr.length) waarschuwingen.push(zonderPnr.length + ' medewerker(s) zonder personeelsnummer in Shiftbase (' + zonderPnr.slice(0, 8).join(', ') + (zonderPnr.length > 8 ? ' …' : '') + '). Vul het nummer aan bij de medewerker in Shiftbase of geef het door aan Mahdia.');
   return { regels, perBv, totaal: { uren: r2(regels.reduce((n, r) => n + r.uren, 0)), medewerkers: medew.size, regels: regels.length }, afgewezen, vastOvergeslagen, buiten: { uren: r2(buitenUren), medewerkers: buitenIds.size }, waarschuwingen, perDag };
 }
 // Ziekmeldingen van uurloners: staan alle ziektedagen op 0 uur?
