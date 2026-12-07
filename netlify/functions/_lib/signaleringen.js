@@ -292,11 +292,17 @@ function vindNieuweMedewerkers(med, loonEmails, loonNamen, vandaag) {
   const negeer = {}; (C.SIGNALERING_NEGEREN_NAMEN || []).forEach(n => { const k = normNaam(n); if (k) negeer[k] = true; });
   const nieuw = [];
   for (const m of med || []) {
-    const d = parseNLDatum(m.indienst); if (!d || d < grens) continue;
+    const start = m.herstart || m.indienst;   // v0.60.4: herintreder = start van het nieuwe contract na de onderbreking
+    const d = parseNLDatum(start); if (!d || d < grens) continue;
     const em = String(m.email || '').trim().toLowerCase(), nn = normNaam(m.naam);
     if (nn && negeer[nn]) continue;
-    if ((em && loonEmails[em]) || (nn && loonNamen[nn])) continue;
-    nieuw.push({ naam: m.naam, email: m.email || '', winkel: m.winkelNaam || '-', start: m.indienst });
+    const eerder = (em && loonEmails[em]) || (nn && loonNamen[nn]);   // true, of (v0.60.4) de datum van de laatste uitnodiging
+    if (eerder) {
+      // een uitnodiging van vóór de herstart telt niet: dat was de vorige dienstperiode
+      const vorige = m.herstart && typeof eerder === 'string' ? parseNLDatum(eerder) : null;
+      if (!(vorige && vorige < parseNLDatum(m.herstart))) continue;
+    }
+    nieuw.push({ naam: m.naam, email: m.email || '', winkel: m.winkelNaam || '-', start });
   }
   return nieuw.sort((a, b) => a.winkel.localeCompare(b.winkel) || a.naam.localeCompare(b.naam));
 }
@@ -330,7 +336,9 @@ async function nieuweMedewerkers(droog) {
   const rap = { naam: 'nieuwe-medewerkers', gevonden: [], verstuurd: [], fouten: [], droog: !!droog || !actief() };
   const [med, loon] = await Promise.all([SB.getMedewerkers(true), S.getLoonheffing()]);
   const loonEmails = {}, loonNamen = {};
-  loon.forEach(r => { const e = r.email.toLowerCase(); if (e) loonEmails[e] = true; const n = normNaam(r.naam); if (n) loonNamen[n] = true; });
+  const O0 = require('./opgezegd');   // v0.60.4: waarde = datum van de uitnodiging (of true), zodat een oude rij van een vorige dienstperiode een herintreder niet blokkeert
+  const laatste = (o, k, r) => { if (!k) return; const d = O0.uitnodiging(r) || true; if (!o[k] || (typeof d === 'string' && typeof o[k] === 'string' && parseNLDatum(d) > parseNLDatum(o[k]))) o[k] = d; };
+  loon.forEach(r => { laatste(loonEmails, r.email.toLowerCase(), r); laatste(loonNamen, normNaam(r.naam), r); });
   const vandaag = vandaag0();
   let nieuw = vindNieuweMedewerkers(med, loonEmails, loonNamen, vandaag);
   // v0.54.2: al ontslag/aanzegging sinds de start (Shiftbase staat nog op actief) → niet (opnieuw) uitnodigen

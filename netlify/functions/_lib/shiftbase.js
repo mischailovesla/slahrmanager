@@ -53,6 +53,7 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
     const uid = String(c.user_id || ''); if (!uid) continue;
     const sd = String(c.startdate || '').trim(), ed = String(c.enddate || '').trim();
     const p = perUser[uid] || (perUser[uid] = { vroegste: '', laatste: '', functie: '', einde: '', contractType: '' });
+    (p.lijst || (p.lijst = [])).push({ sd: (sd && sd !== '0000-00-00') ? sd : '', ed: (ed && ed !== '0000-00-00') ? ed : '' });
     if (sd && sd !== '0000-00-00') {
       if (!p.vroegste || sd < p.vroegste) p.vroegste = sd;
       if (!p.laatste || sd >= p.laatste) {
@@ -63,6 +64,20 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
         p.uren = c.contract_hours != null && c.contract_hours !== '' ? Number(c.contract_hours) : null; // v0.35.2: contracturen per week
         p.dept = String(c.department_id || ''); // v0.47.4: afdeling (winkel) van het huidige contract
       }
+    }
+  }
+  // v0.60.4: herstart = start van het laatste contract dat na een onderbreking (> HERINTREDER_GAP_DAGEN) volgde op eerdere contracten.
+  // Shiftbase houdt bij herindiensttreding hetzelfde account, dus 'indienst' (vroegste contract) blijft de oude datum.
+  {
+    const gap = require('./config').HERINTREDER_GAP_DAGEN || 60, t = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10));
+    for (const uid of Object.keys(perUser)) {
+      const p = perUser[uid], l = (p.lijst || []).filter(x => x.sd).sort((a, b) => (a.sd < b.sd ? -1 : a.sd > b.sd ? 1 : 0));
+      let maxEind = '', herstart = '';
+      for (const x of l) {
+        if (maxEind && maxEind !== 'open' && x.sd > maxEind && (t(x.sd) - t(maxEind)) / 864e5 > gap) herstart = x.sd;
+        if (!x.ed) maxEind = 'open'; else if (maxEind !== 'open' && x.ed > maxEind) maxEind = x.ed;
+      }
+      p.herstart = herstart;
     }
   }
   const out = [];
@@ -109,7 +124,7 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
     }
     const mw = { leeftijd, verjaardag,
       id: String(u.id || ''), naam, voornaam: String(u.first_name || '').trim(), email: String(u.email || '').trim(), adres,
-      indienst: ddmm(ci.vroegste || u.startdate || ''), contractEinde: ddmm(ci.einde || ''), contractType: ci.contractType || '',
+      indienst: ddmm(ci.vroegste || u.startdate || ''), herstart: ddmm(ci.herstart || ''), contractEinde: ddmm(ci.einde || ''), contractType: ci.contractType || '',
       functie: ci.functie || '', contractUren: ci.uren == null || isNaN(ci.uren) ? null : ci.uren, winkelCode: code, winkelNaam, winkelBv: code ? WINKEL_BV_MAP[code].bv : ''
     };
     // v0.51.0: geboortedatum alleen server-side (loonstroken koppelen); niet-enumerable, dus gaat niet mee in JSON naar de browser

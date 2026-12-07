@@ -190,6 +190,7 @@ module.exports = {
   UITSTROOMREDENEN: ['Eigen keuze: andere baan', 'Eigen keuze: studie/verhuizing', 'Eigen keuze: werk/privé of rooster', 'Einde tijdelijk contract (niet verlengd door SLA)', 'Proeftijd', 'Functioneren', 'Gedrag/huisregels', 'Ontslag op staande voet', 'Wederzijds goedvinden', 'Langdurig ziek', 'Overig/onbekend'],
   LOON_AUTO_MIN_DAGEN: 3,          // automatische loonheffingsuitnodiging: deadline = startdatum, maar minstens vandaag + 3 dagen
   SB_NIEUW_DAGEN: 14,              // "nieuw" = gestart binnen 14 dagen of start in de toekomst
+  HERINTREDER_GAP_DAGEN: 60,       // v0.60.4: nieuw contract na een onderbreking van méér dan zoveel dagen = herintreder (start telt als 'nieuw', ook met een oude loonheffingsrij)
   SIGNALERING_NEGEREN_NAMEN: [     // Shiftbase-spelling; al afgehandeld onder andere naam
     'Hannah Frederique Maria Vos'
   ],
