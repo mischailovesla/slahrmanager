@@ -150,10 +150,10 @@ assert.ok(/18-10-2026 t\/m 17-11-2026/.test(L.bouwMutatieMail(vlV, ud, 'M').subj
 const buf = L.maakXlsx(L.uurlonersBladen(res));
 assert.ok(Buffer.isBuffer(buf) && buf.slice(0, 2).toString() === 'PK');
 const x = X.lees(buf);
-assert.deepStrictEqual(x.kop, ['BV', 'Winkel', 'Medewerker', 'Uren', 'Waarvan nog niet goedgekeurd', 'Laatste dag (uit dienst)']);
-assert.deepStrictEqual(x.rijen[1].slice(0, 4), ['SLA Ceintuur BV', 'Ceintuurbaan', 'Piet Jansen', 15.5]);
-assert.strictEqual(x.rijen[1][4], 4.5);
-assert.strictEqual(x.rijen[x.rijen.length - 1][2], 'TOTAAL'); assert.strictEqual(x.rijen[x.rijen.length - 1][3], 18.5);
+assert.deepStrictEqual(x.kop, ['Personeelsnr.', 'Gebruikers-id', 'BV', 'Winkel', 'Medewerker', 'Uren', 'Waarvan nog niet goedgekeurd', 'Laatste dag (uit dienst)']);
+assert.deepStrictEqual(x.rijen[1].slice(2, 6), ['SLA Ceintuur BV', 'Ceintuurbaan', 'Piet Jansen', 15.5]);
+assert.strictEqual(x.rijen[1][6], 4.5);
+assert.strictEqual(x.rijen[x.rijen.length - 1][4], 'TOTAAL'); assert.strictEqual(x.rijen[x.rijen.length - 1][5], 18.5);
 // speciale tekens blijven heel (& < > ")
 const speciaal = X.lees(L.maakXlsx([{ naam: 'Test: blad?', kolommen: [{ kop: 'Naam' }, { kop: 'Uren', uren: true }], rijen: [['A & B <C> "D"', 1.25]] }]));
 assert.deepStrictEqual(speciaal.rijen[0], ['A & B <C> "D"', 1.25]);

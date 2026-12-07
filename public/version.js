@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.60.2', datum: '07-12-2026', titel: 'Loonadministratie: personeelsnummers in de uren-export', punten: [
+    'De Excel voor Mahdia heeft nu de kolommen <b>Personeelsnr.</b> en <b>Gebruikers-id</b> vooraan, zoals in haar voorbeeldbestand. Het nummer komt uit Shiftbase.',
+    'Heeft een medewerker daar geen personeelsnummer, dan staat dat in de lijst als <b>ontbreekt</b> en krijg je een waarschuwing met de namen.'
+  ] },
   { nummer: '0.60.1', datum: '03-12-2026', titel: 'Loonadministratie: Róisín telt als vastloner', punten: [
     '<b>Róisín McGuinness</b> en <b>Sarah de Ruiter</b> (Junior Store Managers) stonden bij de uurloners en in de ziektecontrole; ze zijn nu vastloner en komen bij de mutaties van de 18e.',
     'Functies als <b>Junior Manager</b> en <b>Assistant Manager</b> worden voortaan ook als vastloner herkend.'

@@ -21,6 +21,13 @@ const vandaag0 = () => { const d = new Date(new Date().toLocaleString('en-US', {
 const nuNL = () => require('./datum').stempel();
 const naamVan = u => ((u.first_name || '') + ' ' + (u.prefix ? u.prefix + ' ' : '') + (u.last_name || '')).replace(/\s+/g, ' ').trim();
 const rec1 = (rec, sleutel) => (rec && rec[sleutel]) || rec || {};
+// Personeelsnummer uit Shiftbase (veld "employee_id"; enkele varianten als vangnet). Leeg = niet ingevuld.
+function pnrVan(u) {
+  for (const k of ['employee_id', 'employee_number', 'personnel_number', 'payroll_number', 'employeenumber']) {
+    const v = u && u[k]; if (v != null && String(v).trim() && String(v).trim() !== '0') return String(v).trim();
+  }
+  return '';
+}
 
 // ---------- Periode en deadlines ----------
 function periode(jaar, maand) {
@@ -101,7 +108,7 @@ async function openStappen(vandaag, leesFn) {
 // ---------- Uurloners: uren + ziektecontrole ----------
 function bouwContext(users, med) {
   const byId = {};
-  for (const rec of users || []) { const u = rec1(rec, 'User'); if (u.id != null) byId[String(u.id)] = { teams: ((rec && rec.Team) || []).filter(t => t && t.name), naam: naamVan(u), email: String(u.email || '').trim().toLowerCase(), enddate: String(u.enddate || '').slice(0, 10), anon: u.anonymized === true || u.anonymized === '1' || u.anonymized === 1 }; }
+  for (const rec of users || []) { const u = rec1(rec, 'User'); if (u.id != null) byId[String(u.id)] = { teams: ((rec && rec.Team) || []).filter(t => t && t.name), naam: naamVan(u), email: String(u.email || '').trim().toLowerCase(), pnr: pnrVan(u), enddate: String(u.enddate || '').slice(0, 10), anon: u.anonymized === true || u.anonymized === '1' || u.anonymized === 1 }; }
   const V = require('./vastloners');
   const vastIds = new Set(V.bepaalVastloners(med || []).map(v => String(v.id)));
   const vastNamen = new Set((C.VASTLONER_NAMEN || []).map(normNaam)), uitgesloten = new Set((C.SB_UITGESLOTEN_NAMEN || []).map(normNaam));
@@ -149,7 +156,7 @@ function verwerkUren(tsLijst, ctx, teams, depts, p) {
     const open = /pend|open|wacht/.test(st);
     if (open) { openUren += uren; openAantal++; }
     const k = uid + '|' + pl.bv + '|' + pl.winkel;
-    const r = per[k] || (per[k] = { userId: uid, naam: ctx.byId[uid].naam, bv: pl.bv, winkel: pl.winkel, uren: 0, openUren: 0, einde: ctx.byId[uid].enddate && ctx.byId[uid].enddate !== '0000-00-00' ? ctx.byId[uid].enddate : '' });
+    const r = per[k] || (per[k] = { userId: uid, pnr: ctx.byId[uid].pnr || '', naam: ctx.byId[uid].naam, bv: pl.bv, winkel: pl.winkel, uren: 0, openUren: 0, einde: ctx.byId[uid].enddate && ctx.byId[uid].enddate !== '0000-00-00' ? ctx.byId[uid].enddate : '' });
     r.uren += uren; if (open) r.openUren += uren;
     (perDag[uid] = perDag[uid] || {})[datum] = r2(((perDag[uid] || {})[datum] || 0) + uren);
   }
@@ -160,6 +167,9 @@ function verwerkUren(tsLijst, ctx, teams, depts, p) {
   const perBv = Object.values(bvs).map(b => ({ bv: b.bv, uren: r2(b.uren), medewerkers: b.ids.size })).sort((a, b) => a.bv.localeCompare(b.bv, 'nl'));
   const waarschuwingen = [];
   if (openAantal) waarschuwingen.push(openAantal + ' timesheet(s) met ' + String(r2(openUren)).replace('.', ',') + ' uur zijn nog niet goedgekeurd in Shiftbase; ze staan er wel in. Keur ze eerst goed (of af) voordat je de uitdraai doorstuurt.');
+  // Mahdia importeert op personeelsnummer: wie er geen heeft staat niet goed in haar systeem
+  const zonderPnr = [...new Set(regels.filter(r => !r.pnr).map(r => r.naam))];
+  if (zonderPnr.length) waarschuwingen.push(zonderPnr.length + ' medewerker(s) zonder personeelsnummer in Shiftbase (' + zonderPnr.slice(0, 8).join(', ') + (zonderPnr.length > 8 ? ' …' : '') + '). Vul het nummer aan bij de medewerker in Shiftbase of geef het door aan Mahdia.');
   return { regels, perBv, totaal: { uren: r2(regels.reduce((n, r) => n + r.uren, 0)), medewerkers: medew.size, regels: regels.length }, afgewezen, vastOvergeslagen, buiten: { uren: r2(buitenUren), medewerkers: buitenIds.size }, waarschuwingen, perDag };
 }
 // Ziekmeldingen van uurloners: staan alle ziektedagen op 0 uur?
@@ -309,15 +319,15 @@ function maakXlsx(bladen) {
   return Z.schrijf(ent);
 }
 function uurlonersBladen(res) {
-  const u = res.uren.regels.map(r => [r.bv, r.winkel, r.naam, r.uren, r.openUren || '', r.einde ? ddmm(r.einde) : '']);
-  u.push([], ['', '', 'TOTAAL', res.uren.totaal.uren, '', '']);
+  const u = res.uren.regels.map(r => [r.pnr || '', r.userId, r.bv, r.winkel, r.naam, r.uren, r.openUren || '', r.einde ? ddmm(r.einde) : '']);
+  u.push([], ['', '', '', '', 'TOTAAL', res.uren.totaal.uren, '', '']);
   const z = [];
   for (const m of res.ziekte.medewerkers) {
     const periodes = m.periodes.map(x => x.start + (x.eind !== x.start ? ' t/m ' + x.eind : '')).join('; ');
     z.push([m.naam, m.winkel, periodes, m.dagen, m.uren, m.afwijkingen.length ? m.afwijkingen.map(x => x.tekst).join(' ') : 'OK — 0 uur']);
   }
   return [
-    { naam: 'Uren uurloners ' + res.periode.label, kolommen: [{ kop: 'BV', breedte: 22 }, { kop: 'Winkel', breedte: 20 }, { kop: 'Medewerker', breedte: 30 }, { kop: 'Uren', breedte: 10, uren: true }, { kop: 'Waarvan nog niet goedgekeurd', breedte: 16, uren: true }, { kop: 'Laatste dag (uit dienst)', breedte: 18 }], rijen: u },
+    { naam: 'Uren uurloners ' + res.periode.label, kolommen: [{ kop: 'Personeelsnr.', breedte: 14 }, { kop: 'Gebruikers-id', breedte: 14 }, { kop: 'BV', breedte: 22 }, { kop: 'Winkel', breedte: 20 }, { kop: 'Medewerker', breedte: 30 }, { kop: 'Uren', breedte: 10, uren: true }, { kop: 'Waarvan nog niet goedgekeurd', breedte: 16, uren: true }, { kop: 'Laatste dag (uit dienst)', breedte: 18 }], rijen: u },
     { naam: 'Ziektecontrole', kolommen: [{ kop: 'Medewerker', breedte: 30 }, { kop: 'Winkel', breedte: 20 }, { kop: 'Ziekteperiode(s)', breedte: 34 }, { kop: 'Dagen', breedte: 8 }, { kop: 'Uren op ziekte', breedte: 14, uren: true }, { kop: 'Controle', breedte: 80 }], rijen: z }
   ];
 }
