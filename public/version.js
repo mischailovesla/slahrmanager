@@ -2,6 +2,11 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.62.0', datum: '09-12-2026', titel: 'Overzicht: verjaardagen en vakantie van store managers', punten: [
+    'In de rechterkolom van het Overzicht staan nu twee blokken onder <b>Deze week</b>: <b>Verjaardagen store managers</b> (komende 30 dagen) en <b>Vakantie store managers</b> (komende 90 dagen).',
+    'Bij vakantie zie je per store manager de periode, het aantal dagen en of de vakantie al <b>goedgekeurd</b> is of nog <b>aangevraagd</b> in Shiftbase. Wie nu weg is, krijgt het label <b>Nu weg</b>.',
+    'Wie als store manager telt, volgt dezelfde herkenning als bij de Loonadministratie (Store Manager, Junior en Assistant). De blokken volgen het winkel-filter bovenaan.'
+  ] },
   { nummer: '0.61.1', datum: '09-12-2026', titel: 'Eindtijd & afsluiten: gecorrigeerde eindtijd telt mee', punten: [
     'Is een timesheet goedgekeurd, dan rekent het dashboard met de <b>eindtijd van de timesheet</b> en niet meer met de ruwe uitklok. Had iemand vergeten uit te klokken en is de eindtijd daarna in Shiftbase gecorrigeerd, dan telt de uitloop niet meer onterecht mee (voorbeeld: 1 december Voorstraat, 160 min werd 30 min).',
     'Hetzelfde geldt voor <b>Te laat begonnen</b>: bij een goedgekeurde timesheet telt de starttijd van de timesheet. Was een inklok vergeten en later gecorrigeerd, dan stond iemand ten onrechte uren te laat (voorbeeld: Utrechtsestraat 2 en 8 december, 264 en 413 min).',

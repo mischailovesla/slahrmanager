@@ -87,8 +87,12 @@ exports.handler = beveiligd('overzicht', async () => {
   } catch (e) { console.warn('week (proeftijd):', e.message); }
   week.sort((a, b) => a.datum.localeCompare(b.datum) || a.soort.localeCompare(b.soort) || a.naam.localeCompare(b.naam, 'nl'));
 
+  // v0.62.0: verjaardagen + ingeplande/aangevraagde vakantie van store managers (rechterkolom)
+  let storeManagers = null;
+  try { storeManagers = await require('./_lib/storemanagers').laad(); } catch (e) { console.warn('storemanagers:', e.message); }
+
   return {
-    week, vandaag: iso(vandaag),
+    week, storeManagers, vandaag: iso(vandaag),
     bijgewerkt: new Date().toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' }),
     stats: {
       loonTotaal: loon.length, loonOntvangen: loon.filter(d => d.ontvangen === 'Ja').length,

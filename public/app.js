@@ -445,10 +445,34 @@
     renderOvDelen();
   };
   // Overzicht v2 (v0.21): week-tijdlijn + dossier-pijplijn (tegels en takenlijst: renderTaken)
-  window.renderOvDelen = function () { renderWeek(); renderPijp(); renderKop(); renderOvDecl(); if (tkData) renderTegels(tkZichtbaar()); };
+  window.renderOvDelen = function () { renderWeek(); renderStoreManagers(); renderPijp(); renderKop(); renderOvDecl(); if (tkData) renderTegels(tkZichtbaar()); };
   function ovDatum(s) { var m = String(s || '').match(/(\d{1,2})-(\d{1,2})-(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
   function dagenSinds(s) { var d = ovDatum(s); if (!d) return null; var n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((n - d) / 864e5); }
   function inWinkel(naam, email, winkel) { var w = winkelFilter(); if (!w) return true; if (winkel) return normN(winkel) === normN(w); return hoortBijWinkel(naam, email, w); }
+  // v0.62.0: verjaardagen en vakantie van store managers (rechterkolom, volgt het winkel-filter)
+  function smDatum(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '-' + p[1] : ''; }
+  function smDag(iso) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][d.getDay()] + ' ' + p[2] + '-' + p[1]; }
+  function renderStoreManagers() {
+    var vj = g('ov-sm-vj'), vk = g('ov-sm-vk'); if (!vj || !vk || !ovData) return;
+    var sm = ovData.storeManagers;
+    if (!sm) { vj.innerHTML = vk.innerHTML = '<div class="leeg grijs" style="padding:14px 20px">Niet beschikbaar (Shiftbase gaf geen gegevens).</div>'; g('ov-sm-vj-pill').textContent = g('ov-sm-vk-pill').textContent = '-'; return; }
+    var b = (sm.verjaardagen || []).filter(function (x) { return inWinkel(x.naam, x.email, x.winkel); });
+    g('ov-sm-vj-pill').textContent = b.length;
+    vj.innerHTML = b.length ? b.map(function (x) {
+      var wanneer = x.over === 0 ? 'Vandaag' : x.over === 1 ? 'Morgen' : smDag(x.datum);
+      return '<div class="ov-wk" style="padding:5px 20px"><span class="badge ' + (x.over === 0 ? 'bg' : 'boat') + '">' + wanneer + '</span><button class="ov-wk-naam" data-dos-naam="' + esc(x.naam) + '" data-dos-email="' + esc(x.email || '') + '">' + esc(x.naam) + '</button><span class="ov-wk-w">' + esc(x.winkel || '') + '</span></div>';
+    }).join('') : '<div class="leeg grijs" style="padding:14px 20px">Geen verjaardagen in de komende ' + sm.verjaardagDagen + ' dagen.</div>';
+    var v = (sm.vakantie || []).filter(function (x) { return inWinkel(x.naam, x.email, x.winkel); });
+    var open = v.filter(function (x) { return x.status === 'aangevraagd'; }).length;
+    g('ov-sm-vk-pill').textContent = v.length + (open ? ' · ' + open + ' aangevraagd' : '');
+    var fout = sm.vakantieFout ? '<div class="alert rood" style="margin:10px 20px">Vakantie ophalen uit Shiftbase mislukt: ' + esc(sm.vakantieFout) + '</div>' : '';
+    vk.innerHTML = fout + (v.length ? v.map(function (x) {
+      var periode = x.van === x.tot ? smDag(x.van) : smDag(x.van) + ' t/m ' + smDag(x.tot);
+      var badge = x.nu ? '<span class="badge bb">Nu weg</span>' : x.status === 'aangevraagd' ? '<span class="badge bo" title="Nog niet goedgekeurd in Shiftbase">Aangevraagd</span>' : '<span class="badge bg">Goedgekeurd</span>';
+      return '<div class="ov-wk" style="padding:5px 20px"><button class="ov-wk-naam" data-dos-naam="' + esc(x.naam) + '" data-dos-email="' + esc(x.email || '') + '">' + esc(x.naam) + '</button><span class="ov-wk-w">' + esc(x.winkel || '') + '</span>'
+        + '<span style="flex-basis:100%;display:flex;gap:8px;align-items:center;font-size:.8rem;color:var(--grijs)">' + badge + '<span>' + periode + ' · ' + x.dagen + ' d</span></span></div>';
+    }).join('') : (fout ? '' : '<div class="leeg grijs" style="padding:14px 20px">Geen vakantie ingepland of aangevraagd in de komende ' + sm.vakantieDagen + ' dagen.</div>'));
+  }
   var WEEK_SOORT = { start: ['Start', 'bg'], laatste: ['Laatste werkdag', 'bdk'], proeftijd: ['Proeftijd eindigt', 'bb'], contract: ['Contract eindigt', 'bo'] };
   function renderWeek() {
     var el = g('ov-week'); if (!el || !ovData) return;
