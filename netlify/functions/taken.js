@@ -206,6 +206,17 @@ async function uitGesprekken() {
   return t;
 }
 
+// v0.61.0 Winkelprestaties: rode/oranje signalen per winkel (geen mails; HR bespreekt het met de Store Manager)
+async function uitWinkelprestaties() {
+  try {
+    const WP = require('./_lib/winkelprestaties');
+    const r = await WP.laad(12, false);
+    return WP.taken(r).map(t => Object.assign(t, { afhandelbaar: true,
+      afhandelOpties: [{ label: 'Besproken met Store Manager', dagen: 30, opmerking: 'besproken met SM' }, { label: 'Verklaarbaar / geen actie', dagen: 30, opmerking: 'verklaarbaar' }],
+      actie: { soort: 'tab', tab: 'winkelprestaties', zoek: t.winkel, label: 'Bekijk' } }));
+  } catch (e) { return []; } // koppeling nog niet aan (SQL of sleutels)
+}
+
 // Fase 4a: training & certificaten uit SLA Academy (geen mails — Academy herinnert de medewerker zelf)
 async function uitAcademy() {
   const t = [];
@@ -346,6 +357,7 @@ exports.handler = beveiligd('taken', async (event, g) => {
   taken.push(...await uitMtoActies());
   taken.push(...await uitVerblijf());
   taken.push(...await uitAcademy());
+  taken.push(...await uitWinkelprestaties()); // v0.61.0
   // afgehandelde items verbergen
   let verborgen = 0;
   try {

@@ -14,7 +14,7 @@
     { label: 'Beheer', items: [['winkelmail', 'Winkelmail store managers'], ['toegang', 'Toegang & log (AVG)'], ['bewaartermijn', 'Bewaartermijnen (AVG)'], ['archief', 'Archief herstellen'], ['gegevens', 'Gegevens & export']] }
   ];
   // Welke modules in deze stap al "echt" zijn (de rest opent een placeholder)
-  var ECHT = { eerstedienst: 1, sbtemplates: 1, contractmaatwerk: 1, help: 1, winkelmail: 1, overview: 1, dossier: 1, loonheffing: 1, brief: 1, ontslag: 1, sommatie: 1, overplaatsing: 1, signalering: 1, waarschuwing: 1, eindtijd: 1, haccp: 1, beschikbaarheid: 1, loonheffingskorting: 1, contract: 1, vastloners: 1, loonadmin: 1, fooi: 1, declaraties: 1, loonstroken: 1, vakantie: 1, verloopanalyse: 1, toegang: 1, bewaartermijn: 1, archief: 1, gegevens: 1, oproepaanbod: 1, exit: 1, checkin: 1, scorekaart: 1, gesprekken: 1, training: 1, verlenging: 1, mto: 1 };
+  var ECHT = { eerstedienst: 1, sbtemplates: 1, contractmaatwerk: 1, help: 1, winkelmail: 1, overview: 1, dossier: 1, loonheffing: 1, brief: 1, ontslag: 1, sommatie: 1, overplaatsing: 1, signalering: 1, waarschuwing: 1, eindtijd: 1, haccp: 1, beschikbaarheid: 1, loonheffingskorting: 1, contract: 1, vastloners: 1, loonadmin: 1, fooi: 1, declaraties: 1, loonstroken: 1, vakantie: 1, verloopanalyse: 1, toegang: 1, bewaartermijn: 1, archief: 1, gegevens: 1, oproepaanbod: 1, exit: 1, checkin: 1, scorekaart: 1, winkelprestaties: 1, gesprekken: 1, training: 1, verlenging: 1, mto: 1 };
 
   function bouwNav() {
     var nav = g('nav'), spacer = nav.querySelector('.spacer');
@@ -78,6 +78,7 @@
     if (tab === 'exit' && !exData) laadExit(12);
     if (tab === 'checkin' && !ciData) laadCheckin(6);
     if (tab === 'scorekaart' && !skData) laadScorekaart(6);
+    if (tab === 'winkelprestaties' && !wpData) wpLaad(false); // v0.61.0
     if (tab === 'scorekaart') mrVulMaanden();
     if (tab === 'verlenging' && !vlData) laadVerlenging();
     if (tab === 'mto' && !mtoData) laadMto();
@@ -128,6 +129,7 @@
     dossier: ['Medewerkers', 'Alle medewerkers uit Shiftbase. Open een dossier voor contract, verlof, verzuim, gesprekken en documenten.'],
     signalering: ['Signaleringen', 'De automatische checks: wat ze doen, wanneer ze draaien en wat ze de laatste keer vonden.'],
     scorekaart: ['Scorekaart', 'HR-kerncijfers per winkel (verzuim, verloop, check-ins) en het maandrapport.'],
+    winkelprestaties: ['Winkelprestaties', 'Alle data per winkel naast elkaar (mystery guest, training, loonkosten, verzuim), signalen per winkel en de verbandenmonitor.'],
     loonheffing: ['Loonheffingsverklaring', 'Uitnodigingen voor nieuwe medewerkers, ontvangen formulieren en doorsturen naar salaris.'],
     contract: ['Contracten & starters', 'Nieuwe starters uit Shiftbase met hun contract- en formulierstatus.'],
     checkin: ['Check-in 30/60', 'Korte check-in voor nieuwe medewerkers op dag 30 en 60; lage scores volg je hier op.'],
@@ -1999,6 +2001,81 @@
     if (skWinkel && d.winkels.some(function (w) { return w.naam === skWinkel; })) skDetail(skWinkel); else g('sk-detail').style.display = 'none';
     renderVerloopKosten(); renderDoorloop();
   };
+  // ---------- v0.61.0 Winkelprestaties: alle data per winkel + signalen + verbandenmonitor ----------
+  var wpData = null, wpWinkel = null;
+  var WP_KLS = { rood: 'br', oranje: 'bo', groen: 'bg', klein: 'boat', geen: 'boat' };
+  var WP_DOMEIN = { gast: 'Gast', kwaliteit: 'Kwaliteit', training: 'Training', kosten: 'Kosten', team: 'Team', combinatie: 'Combinatie' };
+  var WP_VB = { bevestigd: ['bg', 'Bevestigd'], opkomend: ['bo', 'Opkomend'], geen: ['boat', 'Geen verband'], te_weinig: ['boat', 'Te weinig data'] };
+  var wpGetal = function (v, d) { return v == null ? '-' : Number(v).toFixed(d == null ? 1 : d).replace('.', ','); };
+  window.wpLaad = async function (vers) {
+    g('wp-body').innerHTML = '<tr><td class="leeg grijs">Winkelprestaties berekenen (Academy + SLA-project)…</td></tr>';
+    var d = await api('/api/winkelprestaties?maanden=12' + (vers ? '&ververs=1' : ''));
+    if (!d.success) { g('wp-body').innerHTML = '<tr><td class="leeg grijs">' + esc(d.bericht) + '</td></tr>'; g('wp-sig').innerHTML = ''; g('wp-vb').innerHTML = ''; return; }
+    wpData = d;
+    g('wp-periode').textContent = d.periode + ' · bijgewerkt ' + (d.bijgewerkt || '');
+    g('wp-fout').style.display = d.fouten && d.fouten.length ? '' : 'none';
+    g('wp-fout').textContent = d.fouten && d.fouten.length ? 'Niet alles kon worden opgehaald: ' + d.fouten.join(' · ') : '';
+    g('wp-uren-vanaf').textContent = d.bronnen && d.bronnen.urendataVanaf ? String(d.bronnen.urendataVanaf).split('-').reverse().join('-') : '-';
+    g('wp-uitval-vanaf').textContent = d.bronnen && d.bronnen.uitvalVanaf ? String(d.bronnen.uitvalVanaf).split('-').reverse().join('-') : '-';
+    wpRender();
+  };
+  function wpZichtbaar(w) { var f = g('winkel-filter') && g('winkel-filter').value; return !f || String(w.naam).toLowerCase().indexOf(String(f).toLowerCase()) >= 0 || String(f).toLowerCase().indexOf(String(w.naam).toLowerCase()) >= 0; }
+  function wpRender() {
+    var d = wpData; if (!d) return;
+    g('wp-head').innerHTML = '<tr><th>Winkel</th><th>Signalen</th>' + d.kpis.map(function (k) { return '<th title="' + esc(k.label + ' — ' + k.uitleg) + '">' + esc(k.kort) + '</th>'; }).join('') + '</tr>';
+    var cel = function (it, tot) {
+      if (!it || it.v == null) return '<td><span class="no-doc">-</span></td>';
+      if (tot) return '<td><strong>' + esc(it.f) + '</strong></td>';
+      return '<td' + (it.n != null ? ' title="n=' + Math.round(it.n) + '"' : '') + '><span class="badge ' + (WP_KLS[it.status] || 'boat') + '">' + esc(it.f) + '</span></td>';
+    };
+    var sigCel = function (w) {
+      var r = w.signalen.filter(function (s) { return s.ernst === 'rood'; }).length, o = w.signalen.filter(function (s) { return s.ernst === 'oranje'; }).length;
+      return '<td>' + (r ? '<span class="badge br">' + r + '</span> ' : '') + (o ? '<span class="badge bo">' + o + '</span>' : '') + (!r && !o ? '<span class="badge bg">✓</span>' : '') + '</td>';
+    };
+    var ws = d.winkels.filter(wpZichtbaar);
+    g('wp-body').innerHTML = '<tr class="sk-tot"><td><strong>SLA totaal</strong></td><td></td>' + d.kpis.map(function (k) { return cel(d.totaal.waarden[k.key], true); }).join('') + '</tr>'
+      + ws.map(function (w) { return '<tr class="sk-rij' + (wpWinkel === w.code ? ' sk-sel' : '') + '" data-wp="' + esc(w.code) + '" style="cursor:pointer"><td><strong>' + esc(w.naam) + '</strong></td>' + sigCel(w) + d.kpis.map(function (k) { return cel(w.waarden[k.key]); }).join('') + '</tr>'; }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('#wp-body tr[data-wp]'), function (tr) { tr.onclick = function () { wpDetail(tr.getAttribute('data-wp')); }; });
+    // signalen
+    var sig = ws.filter(function (w) { return w.signalen.length; });
+    g('wp-sig-n').textContent = sig.reduce(function (s, w) { return s + w.signalen.filter(function (x) { return x.ernst !== 'grijs'; }).length; }, 0);
+    g('wp-sig').innerHTML = sig.length ? sig.map(function (w) {
+      return '<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px;cursor:pointer" onclick="wpDetail(\'' + esc(w.code) + '\')">' + esc(w.naam) + '</div>'
+        + w.signalen.map(function (s) { return '<div style="display:flex;gap:10px;align-items:flex-start;margin:0 0 6px 2px"><span class="badge ' + (s.ernst === 'rood' ? 'br' : s.ernst === 'oranje' ? 'bo' : 'boat') + '" style="flex:none;min-width:78px;text-align:center">' + esc(WP_DOMEIN[s.domein] || s.domein) + '</span><div><div>' + esc(s.titel) + '</div><div class="lay-sub">' + esc(s.uitleg) + '</div></div></div>'; }).join('') + '</div>';
+    }).join('') : '<div class="leeg grijs">Geen signalen: alle winkels zitten rond het SLA-niveau 👍</div>';
+    // verbanden
+    g('wp-vb').innerHTML = d.verbanden.map(function (v) {
+      var st = WP_VB[v.status] || ['boat', v.status];
+      return '<tr><td><strong>' + esc(v.label) + '</strong></td><td><span class="badge ' + st[0] + '">' + st[1] + '</span></td><td style="max-width:520px">' + esc(v.zin) + '</td>'
+        + '<td>' + (v.tussen == null ? '<span class="no-doc">-</span>' : 'r = ' + wpGetal(v.tussen, 2)) + '</td>'
+        + '<td class="lay-sub">' + (v.reeks || []).map(function (x) { return x.r == null ? '-' : wpGetal(x.r, 2) + ' · ' + wpGetal(x.p, 3); }).join(' &nbsp;|&nbsp; ') + '</td></tr>';
+    }).join('');
+    if (wpWinkel) wpDetail(wpWinkel, true);
+  }
+  window.wpDetail = function (code, stil) {
+    var d = wpData; if (!d) return; var w = d.winkels.find(function (x) { return x.code === code; }); if (!w) return;
+    wpWinkel = code; g('wp-detail').style.display = '';
+    g('wp-d-titel').textContent = w.naam + ' · verloop per maand';
+    var kol = [['mg', 'Mystery guest', 1], ['gg', 'Google', 1], ['wc', 'Winkelcheck %', 0], ['tr', 'Training %', 0], ['lk', 'Loonkosten %', 1], ['ou', 'Omzet/uur €', 0], ['ziek_meld', 'Ziekmeldingen', 0], ['uitval_uren', 'Uitgevallen uren', 1], ['uitval_eur', 'Uitval €', 0]];
+    var rij = w.reeks.filter(function (r) { return kol.some(function (k) { return r[k[0]] != null; }); });
+    var h = '<div class="tw"><table class="sk-tabel"><thead><tr><th>Maand</th>' + kol.map(function (k) { return '<th>' + k[1] + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + rij.map(function (r) {
+        return '<tr' + (r.lopend ? ' style="opacity:.6" title="Lopende maand, telt nog niet mee"' : '') + '><td><strong>' + esc(r.label) + '</strong>' + (r.lopend ? ' <span class="lay-sub">(nu)</span>' : '') + '</td>'
+          + kol.map(function (k) {
+            var v = r[k[0]];
+            if (k[0] === 'mg' && v != null) return '<td title="' + esc((r.mg_scores || []).map(function (b) { return String(b.datum || '').split('-').reverse().join('-') + ': ' + wpGetal(b.score, 1); }).join(' · ')) + '">' + wpGetal(v, 1) + (r.mg_n > 1 ? ' <span class="lay-sub">(' + r.mg_n + '×)</span>' : '') + '</td>';
+            if (k[0] === 'uitval_eur' && v != null) return '<td>€ ' + Math.round(v).toLocaleString('nl-NL') + '</td>';
+            if (k[0] === 'ziek_meld' && v != null) return '<td>' + v + (r.lang ? ' <span class="badge boat" title="langdurig verzuim">+lang</span>' : '') + '</td>';
+            return '<td>' + (v == null ? '<span class="no-doc">-</span>' : wpGetal(v, k[2])) + '</td>';
+          }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    h += w.signalen.length ? '<div style="margin-top:14px">' + w.signalen.map(function (s) { return '<div style="margin-bottom:6px"><span class="badge ' + (s.ernst === 'rood' ? 'br' : s.ernst === 'oranje' ? 'bo' : 'boat') + '">' + esc(WP_DOMEIN[s.domein] || s.domein) + '</span> ' + esc(s.titel) + ' <span class="lay-sub">· ' + esc(s.uitleg) + '</span></div>'; }).join('') + '</div>' : '<div class="lay-sub" style="margin-top:12px">Geen signalen voor deze winkel.</div>';
+    g('wp-d-body').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('#wp-body tr[data-wp]'), function (tr) { tr.classList.toggle('sk-sel', tr.getAttribute('data-wp') === code); });
+    if (!stil) g('wp-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  if (g('winkel-filter')) g('winkel-filter').addEventListener('change', function () { if (wpData) wpRender(); });
+
   // v0.27.2: doorlooptijden dossiers (SLA totaal, per soort brief)
   function renderDoorloop() {
     var el = g('dl-body'), d = skData; if (!el || !d) return;

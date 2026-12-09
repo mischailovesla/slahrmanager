@@ -40,6 +40,7 @@
   <button data-tab="dossier">Medewerkers</button>
   <button data-tab="signalering">Signaleringen</button>
   <button data-tab="scorekaart">Scorekaart</button>
+  <button data-tab="winkelprestaties">Winkelprestaties</button>
   <!-- lifecycle-groepen worden door app.js opgebouwd -->
   <div class="spacer"></div>
   <button data-tab="help" class="help-knop">Help<span class="help-stip" id="help-stip" style="display:none" title="Nieuw sinds je laatste bezoek"></span></button>
@@ -607,6 +608,31 @@
       <div id="sk-d-body" style="padding:14px 24px 18px"></div>
     </div>
     <div class="alert grijs"><strong>Bronnen:</strong> in-/uitstroom en verloop uit Shiftbase (zelfde berekening als de Verloopanalyse), verzuim uit goedgekeurde ziekmeldingen in Shiftbase, check-in 30/60, exit-survey, aanzeggingen en onboarding-checklists uit het dashboard. <strong>De PDF</strong> bevat alleen geaggregeerde cijfers; check-in- en exitcijfers verschijnen pas vanaf 3 reacties, zodat de Store Manager niet kan herleiden wie wat heeft ingevuld.</div>
+  </div>
+
+  <!-- WINKELPRESTATIES (v0.61.0): alle data per winkel + signalen + verbandenmonitor -->
+  <div class="tc" id="tab-winkelprestaties">
+    <div class="sec">
+      <div class="sh"><div class="st">Winkelprestaties <span class="lay-sub" id="wp-periode" style="color:rgba(255,255,255,.6);margin-left:8px"></span></div>
+        <div class="hr2"><button class="btn bd bsm" onclick="wpLaad(true)">↻ Vernieuwen</button></div></div>
+      <div id="wp-fout" class="alert geel" style="display:none;margin:12px 24px 0"></div>
+      <div class="tw"><table class="sk-tabel"><thead id="wp-head"></thead><tbody id="wp-body"><tr><td class="leeg grijs">Laden…</td></tr></tbody></table></div>
+      <div class="lay-sub" style="padding:10px 24px 14px">Laatste 3 <strong>afgesloten</strong> maanden, vergeleken met het SLA-totaal. <span class="badge br">rood</span> duidelijk slechter · <span class="badge bo">oranje</span> iets slechter · <span class="badge bg">groen</span> gelijk of beter · <span class="badge boat">grijs</span> te weinig gegevens (mystery guest: minder dan 2 bezoeken). Training is de stand van nu. Klik op een winkel voor het verloop per maand.</div>
+    </div>
+    <div class="sec" id="wp-detail" style="display:none">
+      <div class="sh"><div class="st" id="wp-d-titel">-</div><div class="hr2"><button class="btn bd bsm" onclick="document.getElementById('wp-detail').style.display='none'">Sluiten</button></div></div>
+      <div id="wp-d-body" style="padding:14px 24px 18px"></div>
+    </div>
+    <div class="sec">
+      <div class="sh"><div class="st">Signalen per winkel <span class="pill" id="wp-sig-n">-</span></div><div class="lay-sub" style="color:rgba(255,255,255,.6)">Rood en oranje staan ook in de takenlijst op het Overzicht</div></div>
+      <div id="wp-sig" style="padding:12px 24px 16px"><div class="lay-sub">Laden…</div></div>
+    </div>
+    <div class="sec">
+      <div class="sh"><div class="st">Verbandenmonitor</div><div class="lay-sub" style="color:rgba(255,255,255,.6)">Elke maand opnieuw berekend over alle winkels</div></div>
+      <div class="tw"><table class="sk-tabel"><thead><tr><th>Verband</th><th>Status</th><th>Binnen dezelfde winkel</th><th title="Samenhang tussen de winkelgemiddelden. Kan ook door winkeltype of locatie komen; telt niet voor 'bevestigd'.">Tussen winkels</th><th>Laatste 3 maanden (r · p)</th></tr></thead><tbody id="wp-vb"><tr><td colspan="5" class="leeg grijs">Laden…</td></tr></tbody></table></div>
+      <div class="lay-sub" style="padding:10px 24px 14px"><strong>Hoe het werkt:</strong> per verband kijkt het systeem of een winkel in maanden met bijvoorbeeld méér training ook een hoger mystery guest-cijfer haalt dan in haar eigen andere maanden (binnen dezelfde winkel, zodat locatie en winkeltype niet meetellen). Een permutatietoets bepaalt of dat toeval kan zijn. <span class="badge bg">Bevestigd</span> = 3 afgesloten maanden op rij significant (p &lt; 0,05) met dezelfde richting; pas dan gebruikt het systeem het verband in de signalen per winkel. <span class="badge bo">Opkomend</span> = laatste maand p &lt; 0,10, nog niet bevestigd. Het blijft samenhang, geen bewezen oorzaak. Met 2 mystery guest-bezoeken per maand (vanaf januari) en de onderdelen uit WRAPP worden verbanden sneller zichtbaar.</div>
+    </div>
+    <div class="alert grijs"><strong>Bronnen:</strong> mystery guest per bezoek, Google, winkelcheck en training uit Academy/KPI-dashboard; omzet, loonkosten (incl. werkgeverslasten), uren, ziekmeldingen en uitgevallen diensten uit het SLA-project (Shiftbase + Vita Mojo). <strong>Ziekte zit niet in de loonkosten %</strong>: een ziekgemelde dienst verdwijnt uit Shiftbase. De kosten van ziekte staan daarom apart als uitgevallen uren × loonkosten per uur van de winkel (schatting, zonder vervanging). Loonkosten per dag beschikbaar vanaf <span id="wp-uren-vanaf">-</span>, uitgevallen diensten vanaf <span id="wp-uitval-vanaf">-</span>.</div>
   </div>
 
   <!-- CHECK-IN 30/60 (fase 3a) -->

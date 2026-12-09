@@ -2,6 +2,13 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.61.0', datum: '09-12-2026', titel: 'Nieuw tabblad Winkelprestaties: alle data per winkel + signalen', punten: [
+    'Per winkel naast elkaar: <b>mystery guest</b>, Google-score, winkelcheck, % trainingen afgerond, <b>loonkosten %</b>, omzet per gewerkt uur, ziekmeldingen per 1.000 uur en wat <b>uitgevallen diensten door ziekte</b> kostten. Over de laatste 3 afgesloten maanden, met kleur t.o.v. het SLA-gemiddelde. Klik op een winkel voor het verloop per maand.',
+    '<b>Signalen per winkel</b>, met de cijfers erbij: bijvoorbeeld mystery guest laag of dalend, loonkosten 3 maanden op rij omhoog, veel ziekmeldingen. Zijn er signalen in 2 of meer onderwerpen tegelijk, dan staat er <b>Meerdere signalen tegelijk</b>. Rood en oranje komen ook in de takenlijst op het Overzicht.',
+    '<b>Verbandenmonitor</b>: het dashboard kijkt elke maand of bijvoorbeeld training en mystery guest samenhangen <i>binnen dezelfde winkel</i>. Is dat 3 maanden op rij aantoonbaar, dan heet het verband <b>bevestigd</b> en gebruikt het systeem het in de signalen per winkel. Op dit moment is nog geen verband bevestigd.',
+    'Let op: ziekte zit niet in de loonkosten % (een ziekgemelde dienst verdwijnt uit Shiftbase). De kosten van ziekte staan daarom apart als uitgevallen uren × loonkosten per uur.',
+    'Mystery guest wordt per bezoek opgeslagen; vanaf januari tellen 2 bezoeken per maand als gemiddelde.'
+  ] },
   { nummer: '0.60.3', datum: '07-12-2026', titel: 'Loonadministratie: personeelsnummers in de uren-export', punten: [
     'De Excel voor Mahdia heeft nu de kolommen <b>Personeelsnr.</b> en <b>Gebruikers-id</b> vooraan, zoals in haar voorbeeldbestand. Het nummer komt uit Shiftbase ("Employee nr"). Vindt het dashboard dat veld niet, dan staat er een waarschuwing met de beschikbare velden.',
     'Heeft een medewerker daar geen personeelsnummer, dan staat dat in de lijst als <b>ontbreekt</b> en krijg je een waarschuwing met de namen.'
