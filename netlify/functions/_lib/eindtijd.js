@@ -5,7 +5,8 @@
 //
 // Definities (overdracht 13-11-2026, Mischa):
 //  - sluitdienst      = geroosterde eindtijd >= 20:00 (ook een rooster dat na middernacht eindigt)
-//  - werkelijk einde  = uitklok; geen uitklok -> eindtijd van de timesheet (gemarkeerd "zonder uitklok")
+//  - werkelijk einde  = eindtijd van de timesheet als die goedgekeurd is (v0.61.1: een gecorrigeerde eindtijd telt); anders de uitklok;
+//                       geen uitklok -> eindtijd van de timesheet (gemarkeerd "zonder uitklok")
 //  - minuten te laat  = werkelijk einde - geroosterde eindtijd (over middernacht doorgeteld)
 //  - afgekeurde timesheets tellen niet mee
 //  - voordragen voor waarschuwing: >= 3 sluitdiensten > 30 min te laat EN >= 50% van zijn/haar sluitdiensten
@@ -64,6 +65,13 @@ function statusVan(s) {
   if (/goedgekeurd|approv/.test(t)) return 'goedgekeurd';
   return 'onbeslist';
 }
+// v0.61.1: bij een goedgekeurde timesheet telt de (eventueel gecorrigeerde) eindtijd van de timesheet, niet de ruwe uitklok.
+// Zonder goedkeuring of zonder eindtijd blijft de ruwe uitklok leidend. zonder = er was geen uitklok.
+function kiesEind(status, uitklok, eindtijd) {
+  if (status === 'goedgekeurd' && eindtijd != null) return { eind: eindtijd, zonder: uitklok == null };
+  if (uitklok != null) return { eind: uitklok, zonder: false };
+  return { eind: eindtijd, zonder: true };
+}
 // Werkelijk einde t.o.v. het geroosterde einde: een uitklok "kort na middernacht" hoort bij dezelfde avond
 function naRooster(eind, rEind) { if (eind == null || rEind == null) return eind; let e = eind; while (e < rEind - 720) e += 1440; return e; }
 
@@ -83,10 +91,10 @@ function vanExport(blad) {
     let rEind = tijdMin(v(r, 'Rooster eindtijd'));
     if (rEind != null && rStart != null && rEind <= rStart) rEind += 1440;
     const uk = v(r, 'Uitgeklokt om');
-    let eind = null, zonder = false;
-    if (typeof uk === 'number' && uk > 0) eind = dagVerschil(datum, serieDatum(uk)) * 1440 + tijdMin(uk);
-    else if (uk && isoDatum(uk)) eind = dagVerschil(datum, isoDatum(uk)) * 1440 + tijdMin(String(uk).slice(10));
-    if (eind == null) { eind = tijdMin(v(r, 'Eindtijd')); zonder = true; }
+    let uitklok = null;
+    if (typeof uk === 'number' && uk > 0) uitklok = dagVerschil(datum, serieDatum(uk)) * 1440 + tijdMin(uk);
+    else if (uk && isoDatum(uk)) uitklok = dagVerschil(datum, isoDatum(uk)) * 1440 + tijdMin(String(uk).slice(10));
+    const { eind, zonder } = kiesEind(statusVan(v(r, 'Status')), uitklok, tijdMin(v(r, 'Eindtijd')));
     const ik = v(r, 'Ingeklokt om'); let inklok = null; // v0.57.0
     if (typeof ik === 'number' && ik > 0) inklok = dagVerschil(datum, serieDatum(ik)) * 1440 + tijdMin(ik);
     else if (ik && isoDatum(ik)) inklok = dagVerschil(datum, isoDatum(ik)) * 1440 + tijdMin(String(ik).slice(10));
@@ -130,9 +138,9 @@ function vanApi(o) {
     const datum = String(t.date || '').slice(0, 10); if (!datum) continue;
     const ro = t.roster_id ? (rooster[String(t.roster_id) + '|' + datum] || rooster[String(t.roster_id)]) : null;
     const rEind = ro ? ro.rEind : null;
-    let eind = null, zonder = false;
-    if (t.clocked_out && isoDatum(t.clocked_out)) eind = dagVerschil(datum, isoDatum(t.clocked_out)) * 1440 + tijdMin(String(t.clocked_out).slice(10));
-    if (eind == null) { eind = tijdMin(t.endtime); zonder = true; }
+    let uitklok = null;
+    if (t.clocked_out && isoDatum(t.clocked_out)) uitklok = dagVerschil(datum, isoDatum(t.clocked_out)) * 1440 + tijdMin(String(t.clocked_out).slice(10));
+    const { eind, zonder } = kiesEind(statusVan(t.status), uitklok, tijdMin(t.endtime));
     let inklok = null; // v0.57.0: inkloktijd bewaren (te laat begonnen)
     if (t.clocked_in && isoDatum(t.clocked_in)) inklok = dagVerschil(datum, isoDatum(t.clocked_in)) * 1440 + tijdMin(String(t.clocked_in).slice(10));
     const ti = teamInfo[String(t.team_id || '')] || {};

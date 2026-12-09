@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.61.1', datum: '09-12-2026', titel: 'Eindtijd & afsluiten: gecorrigeerde eindtijd telt mee', punten: [
+    'Is een timesheet goedgekeurd, dan rekent het dashboard met de <b>eindtijd van de timesheet</b> en niet meer met de ruwe uitklok. Had iemand vergeten uit te klokken en is de eindtijd daarna in Shiftbase gecorrigeerd, dan telt de uitloop niet meer onterecht mee (voorbeeld: 1 december Voorstraat, 160 min werd 30 min).',
+    'Timesheets die nog niet goedgekeurd zijn blijven op de ruwe uitklok staan, zodat je ze kunt beoordelen. Dit geldt ook voor de teambrief, de waarschuwing en de Excel-export.'
+  ] },
   { nummer: '0.61.0', datum: '09-12-2026', titel: 'Nieuw tabblad Winkelprestaties: alle data per winkel + signalen', punten: [
     'Per winkel naast elkaar: <b>mystery guest</b>, Google-score, winkelcheck, % trainingen afgerond, <b>loonkosten %</b>, omzet per gewerkt uur, ziekmeldingen per 1.000 uur en wat <b>uitgevallen diensten door ziekte</b> kostten. Over de laatste 3 afgesloten maanden, met kleur t.o.v. het SLA-gemiddelde. Klik op een winkel voor het verloop per maand.',
     '<b>Signalen per winkel</b>, met de cijfers erbij: bijvoorbeeld mystery guest laag of dalend, loonkosten 3 maanden op rij omhoog, veel ziekmeldingen. Zijn er signalen in 2 of meer onderwerpen tegelijk, dan staat er <b>Meerdere signalen tegelijk</b>. Rood en oranje komen ook in de takenlijst op het Overzicht.',
