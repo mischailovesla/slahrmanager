@@ -2,6 +2,9 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.62.1', datum: '09-12-2026', titel: 'Overzicht: lange meldingen op dossierkaarten worden niet meer afgekapt', punten: [
+    'Meldingen zoals <b>Medewerker bevestigde: startdatum meer dan 2 weken geleden</b> lopen nu door op een tweede regel in plaats van achter de kaartrand te verdwijnen.'
+  ] },
   { nummer: '0.62.0', datum: '09-12-2026', titel: 'Overzicht: verjaardagen en vakantie van store managers', punten: [
     'In de rechterkolom van het Overzicht staan nu twee blokken onder <b>Deze week</b>: <b>Verjaardagen store managers</b> (komende 30 dagen) en <b>Vakantie store managers</b> (komende 90 dagen).',
     'Bij vakantie zie je per store manager de periode, het aantal dagen en of de vakantie al <b>goedgekeurd</b> is of nog <b>aangevraagd</b> in Shiftbase. Wie nu weg is, krijgt het label <b>Nu weg</b>.',
