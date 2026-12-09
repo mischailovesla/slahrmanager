@@ -72,6 +72,12 @@ function kiesEind(status, uitklok, eindtijd) {
   if (uitklok != null) return { eind: uitklok, zonder: false };
   return { eind: eindtijd, zonder: true };
 }
+// v0.61.1: idem voor het begin: bij een goedgekeurde timesheet telt de starttijd van de timesheet, niet de ruwe inklok
+// (een vergeten inklok die later is gecorrigeerd telde anders als uren te laat). Zonder starttijd of goedkeuring: ruwe inklok.
+function kiesBegin(status, inklok, starttijd) {
+  if (status === 'goedgekeurd' && starttijd != null) return starttijd;
+  return inklok;
+}
 // Werkelijk einde t.o.v. het geroosterde einde: een uitklok "kort na middernacht" hoort bij dezelfde avond
 function naRooster(eind, rEind) { if (eind == null || rEind == null) return eind; let e = eind; while (e < rEind - 720) e += 1440; return e; }
 
@@ -82,7 +88,7 @@ function vanExport(blad) {
   const i = n => kop.indexOf(n);
   const mist = KOLOMMEN.filter(k => i(k) < 0);
   if (mist.length) throw new Error('Dit lijkt geen Shiftbase-export "Urenregistratie": kolom(men) ' + mist.join(', ') + ' ontbreken. Exporteer in Shiftbase via Urenregistratie → Exporteren (xlsx).');
-  const k = {}; ['Gebruikers-id', 'Naam', 'Datum', 'Team', 'Team-id', 'Afdeling-id', 'Status', 'Rooster starttijd', 'Rooster eindtijd', 'Eindtijd', 'Uitgeklokt om', 'Ingeklokt om', 'Dienst', 'Gewerkt', 'Rooster totaal', 'Uurloon', 'Contracttype', 'Gekeurd door'].forEach(n => { k[n] = i(n); });
+  const k = {}; ['Gebruikers-id', 'Naam', 'Datum', 'Team', 'Team-id', 'Afdeling-id', 'Status', 'Rooster starttijd', 'Rooster eindtijd', 'Starttijd', 'Eindtijd', 'Uitgeklokt om', 'Ingeklokt om', 'Dienst', 'Gewerkt', 'Rooster totaal', 'Uurloon', 'Contracttype', 'Gekeurd door'].forEach(n => { k[n] = i(n); });
   const v = (r, n) => (k[n] >= 0 ? r[k[n]] : null);
   const uit = [];
   for (const r of blad.rijen || []) {
@@ -98,6 +104,7 @@ function vanExport(blad) {
     const ik = v(r, 'Ingeklokt om'); let inklok = null; // v0.57.0
     if (typeof ik === 'number' && ik > 0) inklok = dagVerschil(datum, serieDatum(ik)) * 1440 + tijdMin(ik);
     else if (ik && isoDatum(ik)) inklok = dagVerschil(datum, isoDatum(ik)) * 1440 + tijdMin(String(ik).slice(10));
+    inklok = kiesBegin(statusVan(v(r, 'Status')), inklok, tijdMin(v(r, 'Starttijd')));
     uit.push({
       rStart, inklok, dienst: String(v(r, 'Dienst') || '').trim(),
       uid: String(v(r, 'Gebruikers-id') == null ? '' : v(r, 'Gebruikers-id')).replace(/\.0$/, ''),
@@ -143,6 +150,7 @@ function vanApi(o) {
     const { eind, zonder } = kiesEind(statusVan(t.status), uitklok, tijdMin(t.endtime));
     let inklok = null; // v0.57.0: inkloktijd bewaren (te laat begonnen)
     if (t.clocked_in && isoDatum(t.clocked_in)) inklok = dagVerschil(datum, isoDatum(t.clocked_in)) * 1440 + tijdMin(String(t.clocked_in).slice(10));
+    inklok = kiesBegin(statusVan(t.status), inklok, tijdMin(t.starttime));
     const ti = teamInfo[String(t.team_id || '')] || {};
     const dept = String(t.department_id || ti.dept || (ro && ro.dept) || '');
     const u = (rec && rec.User) || {};

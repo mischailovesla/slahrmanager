@@ -101,6 +101,18 @@ const gecorrigeerd = E.vanApi({
 });
 assert.deepStrictEqual(gecorrigeerd.map(d => [d.datum, d.eind, d.zonderUitklok]), [['2026-12-01', 21 * 60 + 30, false], ['2026-12-02', 23 * 60 + 40, false], ['2026-12-03', 21 * 60 + 30, true]], 'goedgekeurd: timesheet-eindtijd; niet goedgekeurd: ruwe uitklok; zonder uitklok blijft gemarkeerd');
 
+// ---------- 2c. Begin: goedgekeurde timesheet telt met de starttijd van de timesheet, niet met de ruwe inklok ----------
+const begin = E.vanApi({
+  users: [{ User: { id: '3', first_name: 'Sylvia', last_name: 'Test' } }],
+  teams: [{ Team: { id: '228005', department_id: '153141', name: 'SLA Den Haag' } }],
+  rosters: [{ Roster: { id: '700', date: '2026-12-02', starttime: '17:00:00', endtime: '21:30:00', total: 4.5, department_id: '153141', Department: { id: '153141', name: 'SLA Den Haag' } } }],
+  timesheets: [
+    { Timesheet: { id: 'b1', user_id: '3', date: '2026-12-02', roster_id: '700', team_id: '228005', status: 'Approved', clocked_in: '2026-12-02 21:24:00', starttime: '17:00:00', clocked_out: '2026-12-02 21:24:00', endtime: '21:24:00', total: '4.4' } },
+    { Timesheet: { id: 'b2', user_id: '3', date: '2026-12-03', roster_id: '700', team_id: '228005', status: 'Pending', clocked_in: '2026-12-03 21:24:00', starttime: '17:00:00', clocked_out: '2026-12-03 21:24:00', endtime: '21:24:00', total: '4.4' } }
+  ]
+});
+assert.deepStrictEqual(begin.map(d => [d.datum, d.inklok]), [['2026-12-02', 17 * 60], ['2026-12-03', 21 * 60 + 24]], 'goedgekeurd: starttijd van de timesheet; niet goedgekeurd: ruwe inklok');
+
 // ---------- 3. Sjablonen ----------
 const v = Object.assign(E.medewerkerVars(anna, w, a.periode), { voornaam: 'Anna', datum_eerder_bericht: '17 november 2026', ingangsdatum: '1 december 2026', afzender_naam: 'Test Afzender', afzender_functie: 'HR' });
 const met = E.vul(E.WAARSCHUWING.tekst, v, { eerder: true, contract: true });

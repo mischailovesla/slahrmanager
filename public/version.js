@@ -4,7 +4,8 @@
 window.HR_VERSIES = [
   { nummer: '0.61.1', datum: '09-12-2026', titel: 'Eindtijd & afsluiten: gecorrigeerde eindtijd telt mee', punten: [
     'Is een timesheet goedgekeurd, dan rekent het dashboard met de <b>eindtijd van de timesheet</b> en niet meer met de ruwe uitklok. Had iemand vergeten uit te klokken en is de eindtijd daarna in Shiftbase gecorrigeerd, dan telt de uitloop niet meer onterecht mee (voorbeeld: 1 december Voorstraat, 160 min werd 30 min).',
-    'Timesheets die nog niet goedgekeurd zijn blijven op de ruwe uitklok staan, zodat je ze kunt beoordelen. Dit geldt ook voor de teambrief, de waarschuwing en de Excel-export.'
+    'Hetzelfde geldt voor <b>Te laat begonnen</b>: bij een goedgekeurde timesheet telt de starttijd van de timesheet. Was een inklok vergeten en later gecorrigeerd, dan stond iemand ten onrechte uren te laat (voorbeeld: Utrechtsestraat 2 en 8 december, 264 en 413 min).',
+    'Timesheets die nog niet goedgekeurd zijn blijven op de ruwe klokgegevens staan, zodat je ze kunt beoordelen. Dit geldt ook voor de teambrief, de waarschuwing en de Excel-export.'
   ] },
   { nummer: '0.61.0', datum: '09-12-2026', titel: 'Nieuw tabblad Winkelprestaties: alle data per winkel + signalen', punten: [
     'Per winkel naast elkaar: <b>mystery guest</b>, Google-score, winkelcheck, % trainingen afgerond, <b>loonkosten %</b>, omzet per gewerkt uur, ziekmeldingen per 1.000 uur en wat <b>uitgevallen diensten door ziekte</b> kostten. Over de laatste 3 afgesloten maanden, met kleur t.o.v. het SLA-gemiddelde. Klik op een winkel voor het verloop per maand.',
