@@ -378,4 +378,4 @@ async function status(jaar, maand) {
   return { periode: p, stappen: stappenOverzicht(p.jaar, p.maand, st), mail: st.mail };
 }
 
-module.exports = { vastZiekteControle, vastVenster, periode, standaardMaand, STAPPEN, werkdagOpOfVoor, deadlineVan, stappenOverzicht, openStappen, leesStatus, zetStap, zetMail, bouwContext, verwerkUren, ziekteControle, berekenUurloners, uitdienstLijst, bouwMutatieMail, maakXlsx, uurlonersBladen, laadUurloners, laadMutaties, status };
+module.exports = { pnrVan, vastZiekteControle, vastVenster, periode, standaardMaand, STAPPEN, werkdagOpOfVoor, deadlineVan, stappenOverzicht, openStappen, leesStatus, zetStap, zetMail, bouwContext, verwerkUren, ziekteControle, berekenUurloners, uitdienstLijst, bouwMutatieMail, maakXlsx, uurlonersBladen, laadUurloners, laadMutaties, status };

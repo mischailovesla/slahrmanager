@@ -128,6 +128,8 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
       functie: ci.functie || '', contractUren: ci.uren == null || isNaN(ci.uren) ? null : ci.uren, winkelCode: code, winkelNaam, winkelBv: code ? WINKEL_BV_MAP[code].bv : ''
     };
     // v0.51.0: geboortedatum alleen server-side (loonstroken koppelen); niet-enumerable, dus gaat niet mee in JSON naar de browser
+    // v0.63.0: personeelsnummer (Shiftbase 'Employee nr') alleen server-side, voor de controle 'personeelsnummer ontbreekt'
+    Object.defineProperty(mw, 'pnr', { value: require('./loonronde').pnrVan(u), enumerable: false });
     Object.defineProperty(mw, 'gebDatum', { value: gb && gb[1] !== '0000' ? gb[1] + '-' + gb[2] + '-' + gb[3] : '', enumerable: false });
     out.push(mw);
   }

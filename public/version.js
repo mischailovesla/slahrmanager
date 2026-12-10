@@ -2,6 +2,16 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.63.1', datum: '10-12-2026', titel: 'Beheer: Shiftbase-contractvelden bekijken (diagnose ondertekenstatus)', punten: [
+    'Nieuwe knop <b>Shiftbase-contractvelden</b> bij Beheer → Gegevens (alleen beheerders). Je vult een naam of Shiftbase-id in en ziet de ruwe contractgegevens en bestanden zoals Shiftbase ze via de koppeling teruggeeft. Er wordt niets gewijzigd.',
+    'Doel: uitzoeken of de status <b>Wachten op handtekening</b> van een contractverlenging uitleesbaar is, zodat het dashboard een verlenging pas als afgerond toont als die getekend is.'
+  ] },
+  { nummer: '0.63.0', datum: '10-12-2026', titel: 'Personeelsnummers bewaken: ontbrekend nummer wordt een taak', punten: [
+    'Aanleiding: Mahdia (HRMonline) meldde dat personeelsnummers niet klopten of ontbraken. Het nummer komt uit het salarissysteem en werd nergens in het dashboard bewaakt.',
+    'Nieuw: elke ochtend controleert het dashboard wie <b>7 dagen of langer in dienst</b> is zonder <b>Employee nr</b> in Shiftbase. Elk ontbrekend nummer is een taak op het Overzicht (<b>rood na 21 dagen</b>), met een knop naar Shiftbase. Er gaat geen mail uit.',
+    'Nieuw in de <b>onboarding-checklist</b>: de stap <b>Personeelsnummer van salaris ontvangen en ingevuld in Shiftbase</b> (voor nieuwe checklists). De taak verdwijnt vanzelf zodra het nummer is ingevuld.',
+    'Let op: het dashboard ziet of er een nummer <i>is</i>, niet of het klopt met het salarissysteem. Daarvoor is de lijst van Mahdia nodig.'
+  ] },
   { nummer: '0.62.1', datum: '09-12-2026', titel: 'Overzicht: lange meldingen op dossierkaarten worden niet meer afgekapt', punten: [
     'Meldingen zoals <b>Medewerker bevestigde: startdatum meer dan 2 weken geleden</b> lopen nu door op een tweede regel in plaats van achter de kaartrand te verdwijnen.'
   ] },

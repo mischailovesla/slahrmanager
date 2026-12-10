@@ -14,7 +14,7 @@ const S = require('./_lib/sheets');
 const C = require('./_lib/config');
 const { parseNLDatum, dagenTot } = require('./_lib/util');
 
-const LIVE_CHECKS = ['loonronde', 'nieuwe-medewerkers', 'aanzegtermijnen', 'loonheffing-herinneringen', 'ontslag-herinneringen', 'korting-herinneringen', 'contractketen', 'verzuim', 'verlengingen'];
+const LIVE_CHECKS = ['personeelsnr', 'loonronde', 'nieuwe-medewerkers', 'aanzegtermijnen', 'loonheffing-herinneringen', 'ontslag-herinneringen', 'korting-herinneringen', 'contractketen', 'verzuim', 'verlengingen'];
 const W8 = () => require('./_lib/weekend'); // v0.53.4
 const ALLE_CHECKS = LIVE_CHECKS.concat(['mail-bounces', 'stille-afwezigen', 'weekend-beschikbaarheid', 'vakantiepieken', 'bewaartermijnen', 'data-hygiene', 'jeugd', 'oproepaanbod']);
 
@@ -89,6 +89,7 @@ function uitCheck(naam, items, tijd) {
     else if (naam === 'jeugd' && g.soort === 'atw') t.push(Object.assign({}, bron, { urgentie: 'rood', afhandelbaar: true, afhandelOpties: [{ label: 'Rooster aangepast', dagen: 7, opmerking: 'rooster aangepast' }], sleutel: naam + '|atw|' + g.naam + '|' + g.datum, titel: 'Arbeidstijdenwet: rooster aanpassen (' + g.leeftijd + ' jaar)', sub: g.naam + ' · ' + (g.winkel || '-') + ' · ' + g.datum + (g.dienst ? ' ' + g.dienst : '') + ' · ' + g.wat, naam: g.naam, email: g.email || '', winkel: g.winkel || '', actie: { soort: 'link', url: 'https://app.shiftbase.com', label: 'Shiftbase' } }));
     else if (naam === 'jeugd' && g.soort === 'verjaardag') t.push(Object.assign({}, bron, { urgentie: 'grijs', afhandelbaar: true, afhandelOpties: [{ label: 'Doorgegeven aan salaris', dagen: 30, opmerking: 'jeugdloon doorgegeven' }], sleutel: naam + '|verjaardag|' + g.naam + '|' + g.op, titel: 'Minimumjeugdloon: wordt ' + g.wordt + ' op ' + g.op + ' — doorgeven aan salaris', sub: g.naam + ' · ' + (g.winkel || '-'), naam: g.naam, email: g.email || '', winkel: g.winkel || '', actie: { soort: 'dossier', label: 'Dossier' } }));
     else if (naam === 'oproepaanbod') t.push(Object.assign({}, bron, { afhandelbaar: true, afhandelOpties: [{ label: 'Aanbod al gedaan (buiten het dashboard)', dagen: 330, opmerking: 'aanbod gedaan' }], urgentie: g.teLaat || g.over <= 7 ? 'rood' : 'oranje', sleutel: naam + '|' + g.naam, titel: 'Aanbod vaste arbeidsomvang versturen' + (g.teLaat ? ' — ' + (-g.over) + ' dagen over de 12-maandsgrens' : ' (grens over ' + g.over + ' dagen)'), sub: g.naam + ' · ' + (g.winkel || '-') + ' · oproep sinds ' + g.sinds + ' · gemiddeld ' + g.gemPerWeek + ' u/week', naam: g.naam, email: g.email || '', winkel: g.winkel || '', actie: { soort: 'oproep', persoon: g, label: 'Aanbod' }, extra: { soort: 'dossier', label: 'Dossier' } }));
+    else if (naam === 'personeelsnr') t.push(Object.assign({}, bron, { urgentie: g.laat ? 'rood' : 'oranje', sleutel: naam + '|' + g.naam, titel: 'Personeelsnummer ontbreekt in Shiftbase' + (g.laat ? ' — ' + g.dagen + ' dagen in dienst' : ''), sub: g.naam + ' · ' + (g.winkel || '-') + ' · in dienst sinds ' + g.start.split('-').reverse().join('-') + ' · vraag het nummer aan Mahdia en vul het in bij Employee nr', naam: g.naam, email: g.email || '', winkel: g.winkel || '', mid: g.mid, actie: { soort: 'link', url: 'https://app.shiftbase.com', label: 'Shiftbase' } }));
     else if (naam === 'data-hygiene') t.push(Object.assign({}, bron, { urgentie: 'grijs', afhandelbaar: true, sleutel: naam + '|' + g.naam, titel: 'Shiftbase aanvullen: ' + (g.mist || 'gegevens') + ' ontbreekt', sub: g.naam + ' · ' + (g.winkel || '-'), naam: g.naam, winkel: g.winkel || '', actie: { soort: 'link', url: 'https://app.shiftbase.com', label: 'Shiftbase' } }));
     // v0.34.9: sorteerdatum (ISO) zodat de takenlijst op datum kan
     const dt = datumVoor(naam, g);
@@ -120,6 +121,7 @@ function datumVoor(naam, g) {
     case 'verzuim': return g.soort === 'mijlpaal' ? overDagen(g.over) : isoVan(g.soort === 'frequent' ? g.laatste : g.sinds);
     case 'jeugd': return isoVan(g.soort === 'atw' ? g.datum : g.op);
     case 'oproepaanbod': return overDagen(g.over);
+    case 'personeelsnr': return isoVan(g.start);
     default: return null;
   }
 }

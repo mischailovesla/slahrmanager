@@ -1217,7 +1217,17 @@ async function loonronde(droog) {
   return rap;
 }
 
-const CHECKS = { 'loonronde': loonronde, 'teken-herinneringen': tekenHerinneringen, 'dagoverzicht': dagoverzicht, 'winkelmail': winkelmail, 'mail-bounces': mailBounces, 'jubilea': jubilea, 'datacontrole': datacontrole, 'zomerpiek': zomerpiek, 'sync-formulieren': syncFormulieren, 'loonheffing-herinneringen': loonHerinneringen, 'ontslag-herinneringen': ontslagHerinneringen, 'nieuwe-medewerkers': nieuweMedewerkers, 'aanzegtermijnen': aanzegtermijnen, 'stille-afwezigen': stilleAfwezigen, 'weekend-beschikbaarheid': weekendBeschikbaarheid, 'korting-herinneringen': kortingHerinneringen, 'vakantiepieken': vakantiepieken, 'bewaartermijnen': bewaartermijnen, 'data-hygiene': dataHygiene, 'contractketen': contractketen, 'verzuim': verzuim, 'jeugd': jeugd, 'oproepaanbod': oproepaanbod, 'checkin': checkin, 'maandrapport': maandrapport, 'verlengingen': verlengingen, 'exit-survey': exitSurvey, 'salaris': salaris, 'mto': mto, 'lh-model': lhModel };
+// ---- Personeelsnummer ontbreekt in Shiftbase (dagelijks, geen mail: taken op het Overzicht) ----
+async function personeelsnr(droog) {
+  const rap = { naam: 'personeelsnr', gevonden: [], verstuurd: [], fouten: [], droog: !!droog || !actief() };
+  const med = await SB.getMedewerkers(false);
+  rap.gevonden = require('./personeelsnr').zonderNummer(med, vandaag0());
+  // Geen enkel nummer bekend = veldnaam niet herkend (of nooit gebruikt): dan geen 40 taken maar één waarschuwing
+  if (med.length && !med.some(m => m.pnr)) { rap.gevonden = []; rap.fouten.push('Geen enkel personeelsnummer gevonden in Shiftbase: het veld wordt niet herkend. Zie de waarschuwing bij Loonadministratie.'); }
+  return rap;
+}
+
+const CHECKS = { 'personeelsnr': personeelsnr, 'loonronde': loonronde, 'teken-herinneringen': tekenHerinneringen, 'dagoverzicht': dagoverzicht, 'winkelmail': winkelmail, 'mail-bounces': mailBounces, 'jubilea': jubilea, 'datacontrole': datacontrole, 'zomerpiek': zomerpiek, 'sync-formulieren': syncFormulieren, 'loonheffing-herinneringen': loonHerinneringen, 'ontslag-herinneringen': ontslagHerinneringen, 'nieuwe-medewerkers': nieuweMedewerkers, 'aanzegtermijnen': aanzegtermijnen, 'stille-afwezigen': stilleAfwezigen, 'weekend-beschikbaarheid': weekendBeschikbaarheid, 'korting-herinneringen': kortingHerinneringen, 'vakantiepieken': vakantiepieken, 'bewaartermijnen': bewaartermijnen, 'data-hygiene': dataHygiene, 'contractketen': contractketen, 'verzuim': verzuim, 'jeugd': jeugd, 'oproepaanbod': oproepaanbod, 'checkin': checkin, 'maandrapport': maandrapport, 'verlengingen': verlengingen, 'exit-survey': exitSurvey, 'salaris': salaris, 'mto': mto, 'lh-model': lhModel };
 
 // Eén check draaien + loggen in hr_signaleringen (migratie 0004). Faalt nooit hard op het loggen.
 // ---- Automatisch naar salaris (maandag + donderdag) ----

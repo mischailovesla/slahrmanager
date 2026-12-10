@@ -1130,8 +1130,13 @@
         <button class="btn bd" id="gv-droog" onclick="migratieRun(true)">Droogloop (vergelijken, schrijft niets)</button>
         <button class="btn bp" id="gv-echt" onclick="migratieRun(false)">Importeer uit de sheets</button>
         <button class="btn bd" id="gv-koppel" onclick="koppelMedewerkers()" title="Vult medewerker_id (Shiftbase) op alle rijen zonder koppeling; draait ook automatisch na elke sync">⇄ Medewerkers koppelen</button>
+        <button class="btn bd" id="gv-diag" onclick="contractDiag()" title="Toont de ruwe Shiftbase-contractgegevens van één medewerker (alleen lezen), om te zien of de ondertekenstatus erin zit">🔍 Shiftbase-contractvelden</button>
         <span class="lay-sub" id="gv-hint"></span>
       </div>
+      <div class="mo" id="gv-diag-modal" onclick="if(event.target===this)this.classList.remove('open')"><div class="modal" style="width:860px;max-width:94vw"><div class="mh"><div class="mti" id="gv-diag-titel">Shiftbase-contractvelden</div><button class="mc" type="button" onclick="document.getElementById('gv-diag-modal').classList.remove('open')">×</button></div>
+        <div class="mb2" style="padding:14px 24px 20px"><div class="lay-sub" style="margin-bottom:8px">Alleen lezen. Bevat loongegevens: deel het niet buiten HR.</div>
+          <pre id="gv-diag-uit" style="max-height:60vh;overflow:auto;background:#f8f3f0;border-radius:8px;padding:12px;font-size:.74rem;white-space:pre-wrap;word-break:break-word"></pre>
+          <div style="margin-top:10px;text-align:right"><button class="btn bd bsm" onclick="contractDiagKopieer()">Kopieer</button></div></div></div></div>
       <div class="tw"><table><thead><tr><th>Tabel</th><th>Bron (sheet / tab)</th><th>Rijen in sheet</th><th>Archief</th><th>In database</th><th>Opmerkingen</th></tr></thead><tbody id="gv-body"><tr><td colspan="6" class="leeg grijs">Nog niet geladen</td></tr></tbody></table></div>
     </div>
     <div class="sec">

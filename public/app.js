@@ -4374,6 +4374,19 @@
     document.querySelectorAll('tbody').forEach(function (tb) { obs.observe(tb, { childList: true }); });
   })();
 
+  // v0.63.1: diagnose ruwe Shiftbase-contractgegevens (Beheer → Gegevens, admin)
+  window.contractDiag = async function () {
+    var z = prompt('Naam of Shiftbase-id van de medewerker (bijv. 1550459):'); if (!z) return;
+    var b = g('gv-diag'); b.disabled = true; b.textContent = 'Ophalen…';
+    var r = await api('/api/shiftbase-contractdiag', { zoek: z });
+    b.disabled = false; b.textContent = '🔍 Shiftbase-contractvelden';
+    if (!r.success) { toast(r.bericht, 'err'); return; }
+    var uit = r.meerdere ? 'Meerdere treffers, kies een id:\n' + r.meerdere.map(function (m) { return m.id + '  ' + m.naam; }).join('\n') : JSON.stringify(r, function (k, v) { return k === 'success' ? undefined : v; }, 2);
+    g('gv-diag-titel').textContent = r.medewerker ? 'Shiftbase-contractvelden: ' + r.medewerker.naam : 'Shiftbase-contractvelden';
+    g('gv-diag-uit').textContent = uit; g('gv-diag-modal').classList.add('open');
+  };
+  window.contractDiagKopieer = function () { var t = g('gv-diag-uit').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Gekopieerd', 'ok'); }, function () { toast('Kopiëren lukt niet: selecteer de tekst met de hand', 'err'); }); };
+
   // ---------- Medewerkers koppelen (Beheer → Gegevens) ----------
   window.koppelMedewerkers = async function () {
     var b = g('gv-koppel'); b.disabled = true; b.textContent = 'Koppelen…';

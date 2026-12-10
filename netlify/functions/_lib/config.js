@@ -272,6 +272,7 @@ module.exports = {
     { key: 'id', label: 'Identiteit gecontroleerd + kopie ID in dossier (WID, 5 jaar na uitdiensttreding bewaren)' },
     { key: 'loonheffing', label: 'Loonheffingsverklaring ontvangen (anders anoniementarief 52%)' },
     { key: 'bankgegevens', label: 'IBAN + BSN bij salarisadministratie (eerste loonrun)' },
+    { key: 'personeelsnr', label: 'Personeelsnummer van salaris ontvangen en ingevuld in Shiftbase (Employee nr)' },
     { key: 'shiftbase', label: 'Shiftbase-account actief, rooster ingepland' },
     { key: 'academy', label: 'SLAcademy: introductie + allergenen/HACCP-instructie afgerond' },
     { key: 'huisregels', label: 'Huisregels + weekendbeschikbaarheid besproken en bevestigd' },
