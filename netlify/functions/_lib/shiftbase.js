@@ -216,4 +216,10 @@ async function getVertrokken(maanden) {
   }
   return uit.sort((a, b) => a.einddatumIso < b.einddatumIso ? 1 : -1);
 }
-module.exports = { getMedewerkers, getVerlof, verwerk, sbGet, getContractenPerUser, getVertrokken, isoVandaag };
+
+// v0.64.0: bestanden van één medewerker (voor de handtekeningstatus van een contractverlenging): [{ titel, type, gemaakt }]
+async function getBestanden(uid) {
+  const rij = await sbGet('users/' + encodeURIComponent(uid) + '/files') || [];
+  return rij.map(f => { const a = (f && f.Attachment) || f || {}; return { titel: String(a.title || a.name || a.filename || ''), type: String(a.content_type || ''), gemaakt: String(a.created || '') }; });
+}
+module.exports = { getBestanden, getMedewerkers, getVerlof, verwerk, sbGet, getContractenPerUser, getVertrokken, isoVandaag };

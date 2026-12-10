@@ -127,4 +127,38 @@ function controleer(p, item) {
   if (p.advies && !ADVIES[p.advies]) throw new Error('Onbekend advies.');
 }
 
-module.exports = { overzicht, controleer, verstuurdeBrief, sleutel, BESLUITEN, ADVIES, VENSTER, DEADLINE };
+// v0.64.0: is de verlenging ook echt getekend? Shiftbase maakt de contractregel meteen aan bij het versturen (e-sign);
+// de API kent geen handtekeningveld. Het getekende contract-PDF komt pas bij Bestanden nadat beide partijen getekend hebben
+// (Juana, ongetekend: geen nieuw PDF; Isaac, getekend: PDF "Arbeidscontract - naam"). Dus: een "Arbeidscontract"-bestand
+// dat NÁ de start van het huidige contract is aangemaakt. Het PDF van het huidige contract zelf (meestal binnen enkele
+// dagen na de start) telt niet mee: ondergrens = start + 14 dagen, en hooguit 120 dagen vóór het einde.
+const ONDERTEKEN_START_MARGE = 14, ONDERTEKEN_MAX_VOORAF = 120;
+function ondertekening(bestanden, startIso, eindIso) {
+  const start = dag(startIso), eind = dag(eindIso); if (!start || !eind) return { getekend: false, pdf: null };
+  const ondergrens = new Date(Math.max(start.getTime() + ONDERTEKEN_START_MARGE * 864e5, eind.getTime() - ONDERTEKEN_MAX_VOORAF * 864e5));
+  let beste = null;
+  for (const f of bestanden || []) {
+    if (!/arbeidscontract|contract/i.test(String(f.titel || '')) || !/pdf/i.test(String(f.type || 'pdf'))) continue;
+    const d = dag(f.gemaakt); if (!d || d < ondergrens) continue;
+    if (!beste || d > beste.d) beste = { d, titel: f.titel, datum: nl(f.gemaakt) };
+  }
+  return beste ? { getekend: true, pdf: { titel: beste.titel, datum: beste.datum } } : { getekend: false, pdf: null };
+}
+// Past de handtekeningstatus toe op de lijst. bestandenPerMid = { mid: [{titel,type,gemaakt}] } (alleen voor verlengde contracten opgehaald).
+// Alleen items die nu "afgerond: verlengd" zijn, krijgen de nieuwe open status; fouten bij het ophalen laten de status ongemoeid.
+function metHandtekening(lijst, bestandenPerMid, fouten) {
+  for (const x of lijst || []) {
+    if (!x.vervolg || x.status !== 'afgerond') continue;
+    if (fouten && fouten[x.mid]) { x.handtekening = { onbekend: true, fout: fouten[x.mid] }; continue; }
+    const o = ondertekening((bestandenPerMid || {})[x.mid], x.startIso, x.eindIso);
+    x.handtekening = o;
+    if (o.getekend) { x.titel += ' — getekend (PDF ' + o.pdf.datum + ')'; continue; }
+    const dagenTotStart = x.dagenTotEinde; // nieuw contract start op de einddatum van het huidige
+    x.status = 'wacht-handtekening'; x.open = true; x.urgentie = dagenTotStart <= 7 ? 'rood' : 'oranje';
+    x.titel = 'Verlengd in Shiftbase — handtekening nog niet gezien';
+    x.uitleg = 'Het getekende contract staat nog niet bij Bestanden. Controleer in Shiftbase (Contracten → Bekijk status) wie nog moet tekenen.';
+  }
+  return lijst;
+}
+
+module.exports = { ondertekening, metHandtekening, overzicht, controleer, verstuurdeBrief, sleutel, BESLUITEN, ADVIES, VENSTER, DEADLINE };

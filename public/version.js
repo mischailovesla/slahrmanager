@@ -2,6 +2,12 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.64.0', datum: '10-12-2026', titel: 'Contractverlenging: pas afgerond als het contract getekend is', punten: [
+    'Aanleiding: na een verlenging in Shiftbase staat het nieuwe contract er meteen, ook als niemand getekend heeft. Het dashboard zei dan ten onrechte <b>Afgerond</b>.',
+    'Nieuw in het tabblad <b>Contractverlenging</b>: de status <b>Wacht op handtekening</b> zolang het getekende contract nog niet bij de Bestanden van de medewerker staat. Zodra het PDF er is, staat er <b>getekend</b> met de datum.',
+    'De status komt ook als taak op het Overzicht (oranje, rood als het nieuwe contract binnen 7 dagen ingaat). Is het op papier getekend, dan kun je de taak afhandelen.',
+    'Let op: Shiftbase geeft de handtekening zelf niet door; het dashboard kijkt naar het getekende PDF. Wie zonder e-sign is verlengd, blijft dus staan tot je de taak afhandelt.'
+  ] },
   { nummer: '0.63.1', datum: '10-12-2026', titel: 'Beheer: Shiftbase-contractvelden bekijken (diagnose ondertekenstatus)', punten: [
     'Nieuwe knop <b>Shiftbase-contractvelden</b> bij Beheer → Gegevens (alleen beheerders). Je vult een naam of Shiftbase-id in en ziet de ruwe contractgegevens en bestanden zoals Shiftbase ze via de koppeling teruggeeft. Er wordt niets gewijzigd.',
     'Doel: uitzoeken of de status <b>Wachten op handtekening</b> van een contractverlenging uitleesbaar is, zodat het dashboard een verlenging pas als afgerond toont als die getekend is.'
