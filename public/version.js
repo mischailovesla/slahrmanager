@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.64.1', datum: '10-12-2026', titel: 'Weekoverzicht winkels: contract nog niet getekend', punten: [
+    'In het weekoverzicht aan de store managers staat onder <b>Wacht op de medewerker</b> nu ook <b>Nieuw contract nog niet getekend</b> voor medewerkers van die winkel wiens verlenging in Shiftbase staat maar nog niet getekend is.',
+    'Zo kan de store manager de medewerker op de vloer aanspreken (tekenlink in de mail, ook in de spam kijken). Het staat al als taak op jouw Overzicht.'
+  ] },
   { nummer: '0.64.0', datum: '10-12-2026', titel: 'Contractverlenging: pas afgerond als het contract getekend is', punten: [
     'Aanleiding: na een verlenging in Shiftbase staat het nieuwe contract er meteen, ook als niemand getekend heeft. Het dashboard zei dan ten onrechte <b>Afgerond</b>.',
     'Nieuw in het tabblad <b>Contractverlenging</b>: de status <b>Wacht op handtekening</b> zolang het getekende contract nog niet bij de Bestanden van de medewerker staat. Zodra het PDF er is, staat er <b>getekend</b> met de datum.',

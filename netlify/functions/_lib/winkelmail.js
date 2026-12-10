@@ -63,6 +63,11 @@ function bouw(data, winkel) {
     const d = dagenSinds(r.verzenddatum); if (d === null || d > 60) continue;
     b.wacht.push({ naam: r.naam, wat: 'Loonheffingsformulier nog niet ingeleverd', dagen: d, tip: 'Zonder formulier wordt 52% loonheffing ingehouden op de eerste loonstrook.' });
   }
+  // v0.64.1: verlengd in Shiftbase, maar het getekende contract staat er nog niet (status uit verlenging.metHandtekening)
+  for (const it of data.verlengingen || []) {
+    if (it.winkel !== w || it.status !== 'wacht-handtekening') continue;
+    b.wacht.push({ naam: it.naam, wat: 'Nieuw contract (t/m ' + ((it.vervolg && (it.vervolg.vast ? 'vast' : it.vervolg.eind)) || '?') + ') nog niet getekend', dagen: null, tip: 'Heb je de mail met de tekenlink van Shiftbase al ontvangen? Kijk ook in de spam. Het contract moet getekend zijn voordat het nieuwe contract ingaat (' + it.einddatum + ').' });
+  }
   b.wacht.sort((a, c) => (c.dagen || 0) - (a.dagen || 0));
 
   // 2. contracten die aflopen zonder besluit
