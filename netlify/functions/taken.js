@@ -255,6 +255,24 @@ async function uitChecklists() {
         }
         c.uitSB = true;
       }
+      // v0.53: offboarding automatisch afronden, OFFBOARDING_AUTO_AFRONDEN_DAGEN (14) na vertrek:
+      //   einddatum in Shiftbase > 14 dagen geleden, of niet meer in Shiftbase en de checklist is > 14 dagen oud. Open punten gaan mee naar de log.
+      if (c.type === 'offboarding' && sb && sb.length > 50) {
+        const grens = (C.OFFBOARDING_AUTO_AFRONDEN_DAGEN || 14) * 864e5;
+        const m = (sb || []).find(x => (c.medewerker_id && String(x.id) === String(c.medewerker_id)) || (c.email && String(x.email || '').toLowerCase() === String(c.email).toLowerCase()) || nn(x.naam) === nn(c.naam));
+        const eindMs = m && m.eind ? new Date(m.eind + 'T12:00:00').getTime() : null;
+        const weg = eindMs ? Date.now() - eindMs > grens : (!m && Date.now() - new Date(c.gestart_op).getTime() > grens);
+        if (weg) {
+          const restant = (c.items || []).filter(i => !i.klaar).map(i => i.label);
+          try {
+            const { error } = await admin().from('hr_checklists').update({ afgerond_op: new Date().toISOString() }).eq('id', c.id);
+            if (!error) {
+              try { await require('./_lib/auth').logActie({ door: 'systeem (automatisch)', actie: 'checklist-afgerond', bron: 'offboarding', naam: c.naam, details: 'automatisch afgerond: ' + (C.OFFBOARDING_AUTO_AFRONDEN_DAGEN || 14) + ' dagen na vertrek' + (restant.length ? '; nog open: ' + restant.join(', ') : '') }); } catch (e) { /* log is bijzaak */ }
+              continue;
+            }
+          } catch (e) { /* volgende keer opnieuw */ }
+        }
+      }
       const items = c.items || [], open = items.filter(i => !i.klaar);
       if (!open.length) continue;
       const dagen = Math.round((Date.now() - new Date(c.gestart_op).getTime()) / 864e5);

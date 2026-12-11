@@ -36,6 +36,7 @@ module.exports = {
   // Signaleringen (uit Shiftbase.gs v9.4) — stap 4
   // v0.25.7: Keuken valt onder Jop — signalen over keukenmedewerkers gaan naar hem i.p.v. naar HR
   KEUKEN_EMAIL: 'jop@ilovesla.com',
+  OFFBOARDING_AUTO_AFRONDEN_DAGEN: 14,   // offboarding-checklist rondt zichzelf af zoveel dagen na vertrek (einddatum Shiftbase / niet meer in Shiftbase)
   SIGNALERING_ONTVANGERS: {
     nieuweMedewerkers: 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com',
     salaris: 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com',
