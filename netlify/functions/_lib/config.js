@@ -56,8 +56,11 @@ module.exports = {
     'mail-bounces': 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com',  // v0.27.4
     datacontrole: 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com',
     zomerpiek: 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com',
-    lhModel: 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com'   // v0.44.0: nieuwe versie van het model opgaaf gegevens loonheffingen
+    lhModel: 'mischa@ilovesla.com,jodi@ilovesla.com,ymke@ilovesla.com',   // v0.44.0: nieuwe versie van het model opgaaf gegevens loonheffingen
+    weekagenda: 'mischa@ilovesla.com'   // v0.65.0: maandagmail met bespreekpunten voor de weekly + winkelbezoeken
   },
+  // v0.65.0: wie bezoekt welke winkels (Weekagenda). Leeg = geen verdeling, alleen een lijst op zwaarte. Voorbeeld: { Nynke: ['Zuidas', 'Westerstraat'], Lisa: ['Middenweg'] }
+  WEEKAGENDA_VERDELING: {},
   // v0.26.0: jubilea (jaren in dienst, seintje een week vooruit) en zomerpiek-alert (maart t/m juli, kijkt naar juli/augustus)
   JUBILEUM_JAREN: [1, 2, 5, 10, 15, 20],
   ZOMERPIEK_VAN: '03-01',

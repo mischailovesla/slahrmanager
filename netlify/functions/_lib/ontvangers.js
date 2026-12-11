@@ -30,6 +30,7 @@ const PER_CHECK = {
   'oproepaanbod': { sleutel: 'oproepaanbod', keuken: true },
   'checkin': { sleutel: 'checkin', keuken: true },
   'maandrapport': { sleutel: 'maandrapport' },
+  'weekagenda': { sleutel: 'weekagenda' },
   'salaris': { sleutel: 'salaris', keuken: true },
   'mto': { sleutel: 'mto' },
   'lh-model': { sleutel: 'lhModel' }

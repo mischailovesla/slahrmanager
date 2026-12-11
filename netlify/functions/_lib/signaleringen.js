@@ -66,7 +66,7 @@ function teams(lijst) {
 // Verzendhulp: in droogloop alleen registreren
 // v0.32.0: interne mails (aan HR of Jop) bundelen in één HR-dagoverzicht per dag (check 'dagoverzicht').
 // Instelling 'hr_bundel' (standaard aan). Mails aan medewerkers gaan altijd direct; 'mail niet aangekomen' ook (zelden en urgent).
-const BUNDEL_NIET = new Set(['mail-bounces', 'dagoverzicht', 'datacontrole', 'lh-model']); // v0.32.2: datacontrole = maandelijkse losse mail
+const BUNDEL_NIET = new Set(['mail-bounces', 'dagoverzicht', 'datacontrole', 'lh-model', 'weekagenda']); // v0.32.2: datacontrole = maandelijkse losse mail
 async function bundelAan() { try { return (await require('./instellingen').lees('hr_bundel', true)) !== false; } catch (e) { return true; } }
 async function bundel(rap, msg) {
   if (BUNDEL_NIET.has(rap.naam) || !(await bundelAan())) return false;
@@ -847,6 +847,18 @@ async function maandrapport(droog) {
   return rap;
 }
 
+// ---- v0.65.0: Weekagenda (maandag 07:00, aan Mischa) — bespreekpunten voor de weekly + winkelbezoeken voor Nynke en Lisa; inhoud in _lib/weekagenda.js ----
+async function weekagenda(droog) {
+  const rap = { naam: 'weekagenda', gevonden: [], verstuurd: [], fouten: [], droog: !!droog || !actief() };
+  const WA = require('./weekagenda'), r = await WA.laad();
+  r.bezoek.forEach(b => rap.gevonden.push({ soort: 'bezoek', winkel: b.naam, ernst: b.ernst, persoon: b.persoon }));
+  r.punten.forEach(p => rap.gevonden.push({ soort: 'punt', kop: p.kop }));
+  (r.fouten || []).forEach(f => rap.fouten.push(f));
+  const opt = { url: require('./uploads').site() };
+  await mailOfDroog(rap, { to: ontvangers('weekagenda'), subject: WA.onderwerp(r), text: WA.plain(r, opt), html: WA.html(r, opt), kort: { naam: 'Mischa', aantal: r.bezoek.length } });
+  return rap;
+}
+
 // ---- Fase 4c: contractverlengingen (dagelijks; geen mail — alleen de takenlijst en het tabblad Contractverlenging) ----
 async function laadVerlengingen() {
   const VL = require('./verlenging');
@@ -1234,7 +1246,7 @@ async function personeelsnr(droog) {
   return rap;
 }
 
-const CHECKS = { 'personeelsnr': personeelsnr, 'loonronde': loonronde, 'teken-herinneringen': tekenHerinneringen, 'dagoverzicht': dagoverzicht, 'winkelmail': winkelmail, 'mail-bounces': mailBounces, 'jubilea': jubilea, 'datacontrole': datacontrole, 'zomerpiek': zomerpiek, 'sync-formulieren': syncFormulieren, 'loonheffing-herinneringen': loonHerinneringen, 'ontslag-herinneringen': ontslagHerinneringen, 'nieuwe-medewerkers': nieuweMedewerkers, 'aanzegtermijnen': aanzegtermijnen, 'stille-afwezigen': stilleAfwezigen, 'weekend-beschikbaarheid': weekendBeschikbaarheid, 'korting-herinneringen': kortingHerinneringen, 'vakantiepieken': vakantiepieken, 'bewaartermijnen': bewaartermijnen, 'data-hygiene': dataHygiene, 'contractketen': contractketen, 'verzuim': verzuim, 'jeugd': jeugd, 'oproepaanbod': oproepaanbod, 'checkin': checkin, 'maandrapport': maandrapport, 'verlengingen': verlengingen, 'exit-survey': exitSurvey, 'salaris': salaris, 'mto': mto, 'lh-model': lhModel };
+const CHECKS = { 'personeelsnr': personeelsnr, 'loonronde': loonronde, 'teken-herinneringen': tekenHerinneringen, 'dagoverzicht': dagoverzicht, 'winkelmail': winkelmail, 'mail-bounces': mailBounces, 'jubilea': jubilea, 'datacontrole': datacontrole, 'zomerpiek': zomerpiek, 'sync-formulieren': syncFormulieren, 'loonheffing-herinneringen': loonHerinneringen, 'ontslag-herinneringen': ontslagHerinneringen, 'nieuwe-medewerkers': nieuweMedewerkers, 'aanzegtermijnen': aanzegtermijnen, 'stille-afwezigen': stilleAfwezigen, 'weekend-beschikbaarheid': weekendBeschikbaarheid, 'korting-herinneringen': kortingHerinneringen, 'vakantiepieken': vakantiepieken, 'bewaartermijnen': bewaartermijnen, 'data-hygiene': dataHygiene, 'contractketen': contractketen, 'verzuim': verzuim, 'jeugd': jeugd, 'oproepaanbod': oproepaanbod, 'checkin': checkin, 'maandrapport': maandrapport, 'weekagenda': weekagenda, 'verlengingen': verlengingen, 'exit-survey': exitSurvey, 'salaris': salaris, 'mto': mto, 'lh-model': lhModel };
 
 // Eén check draaien + loggen in hr_signaleringen (migratie 0004). Faalt nooit hard op het loggen.
 // ---- Automatisch naar salaris (maandag + donderdag) ----
