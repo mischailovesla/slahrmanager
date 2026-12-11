@@ -6,7 +6,8 @@
 //   bouw(wp, hr, opt)   puur: { bezoek, punten, goed, hr }   (getest in tests/weekagenda.test.js)
 //   html(r) / plain(r)  mail
 //   laad(opt)           haalt de bronnen op (ververs = altijd vers) en roept bouw aan
-//   Instelling: C.WEEKAGENDA_VERDELING = { Nynke: ['Winkel', ...], Lisa: [...] }  (leeg = lijst zonder verdeling)
+//   Instelling: C.WEEKAGENDA_VERDELING = { Lisa: [domeinen], Nynke: [domeinen] }  (domeinen: gast, kwaliteit, kosten, training, team; leeg = geen verdeling)
+//   Lisa ondersteunt de store managers, Nynke het personeel: bij elke winkel staat dus wie waarvoor kan gaan.
 //   Cijfers komen uit de laatste 3 AFGESLOTEN maanden (zelfde als tab Winkelprestaties), training = stand van nu.
 // ============================================================
 const C = require('./config');
@@ -43,11 +44,9 @@ const komma = s => String(s == null ? '' : s).replace('.', ',');
 const lijstTekst = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' en ' + a[a.length - 1];
 const ernstRang = { rood: 0, oranje: 1, grijs: 2 };
 
-function persoonVan(naam) {
+function persoonVanDomein(d) {
   const v = C.WEEKAGENDA_VERDELING || {};
-  const n = String(naam || '').toLowerCase();
-  for (const p of Object.keys(v)) if ((v[p] || []).some(w => n === String(w).toLowerCase() || n.startsWith(String(w).toLowerCase()))) return p;
-  return '';
+  return Object.keys(v).find(p => (v[p] || []).includes(d)) || '';
 }
 
 // ---- puur ----
@@ -60,14 +59,20 @@ function bouw(wp, hr, opt) {
   // 1. Bezoekadvies: winkels met rode/oranje signalen, zwaarste eerst (wp.winkels is al op aandacht gesorteerd)
   const bezoek = (wp.winkels || []).filter(w => w.aandacht > 0).slice(0, max).map(w => {
     const sig = (w.signalen || []).filter(s => s.ernst !== 'grijs' && s.soort !== 'combinatie');
-    const domeinen = [];
-    sig.slice().sort((a, b) => ernstRang[a.ernst] - ernstRang[b.ernst]).forEach(s => { if (FOCUS[s.domein] && !domeinen.includes(s.domein)) domeinen.push(s.domein); });
+    // per persoon (Lisa = store managers, Nynke = personeel): waar die op moet letten, zwaarste signaal eerst
+    const per = {}, taken = [];
+    sig.slice().sort((a, b) => ernstRang[a.ernst] - ernstRang[b.ernst]).forEach(s => {
+      if (!FOCUS[s.domein]) return;
+      const p = persoonVanDomein(s.domein);
+      let t = per[p]; if (!t) { t = per[p] = { persoon: p, focus: [] }; taken.push(t); }
+      if (!t.focus.includes(FOCUS[s.domein])) t.focus.push(FOCUS[s.domein]);
+    });
     const cijfers = (wp.kpis || []).map(k => ({ k, x: w.waarden[k.key] })).filter(o => o.x && ['rood', 'oranje'].includes(o.x.status))
       .map(o => ({ label: o.k.kort, f: o.x.f, sla: sla[o.k.key] ? sla[o.k.key].f : '-', status: o.x.status }));
     const notitie = (WINKEL_NOTITIE.find(([re]) => re.test(w.naam)) || [])[1] || '';
-    return { naam: w.naam, ernst: sig.some(s => s.ernst === 'rood') ? 'rood' : 'oranje', aandacht: w.aandacht, persoon: persoonVan(w.naam),
+    return { naam: w.naam, ernst: sig.some(s => s.ernst === 'rood') ? 'rood' : 'oranje', aandacht: w.aandacht,
       redenen: sig.slice(0, 3).map(s => ({ titel: s.titel, uitleg: s.uitleg, ernst: s.ernst })), meer: Math.max(0, sig.length - 3),
-      focus: domeinen.slice(0, 2).map(d => FOCUS[d]), cijfers, notitie, combinatie: (w.signalen || []).some(s => s.soort === 'combinatie') };
+      taken, cijfers, notitie, combinatie: (w.signalen || []).some(s => s.soort === 'combinatie') };
   });
 
   // 2. Bespreekpunten voor de weekly
@@ -87,7 +92,7 @@ function bouw(wp, hr, opt) {
     if (vorige) { vorige.tekst += ' Ook ' + o.k.label.toLowerCase() + ' (SLA ' + slaF + '): ' + o.lijst.slice(0, 3).map(x => x.w.naam + ' ' + x.x.f).join(', ') + '.'; return; }
     if (punten.filter(p => p.soort === 'kpi').length >= MAX_PUNTEN) return;
     punten.push({ soort: 'kpi', key: o.k.key, domein: o.k.domein, kop: o.k.label + ': ' + o.lijst.length + ' van ' + o.van + ' winkel' + (o.van === 1 ? '' : 's') + ' onder het SLA-niveau (SLA ' + slaF + ')',
-      tekst: 'Het verst af: ' + o.lijst.slice(0, 4).map(x => x.w.naam + ' ' + x.x.f).join(', ') + '.', vraag: VRAAG[o.k.domein] || '' });
+      tekst: 'Het verst af: ' + o.lijst.slice(0, 4).map(x => x.w.naam + ' ' + x.x.f).join(', ') + '.', vraag: VRAAG[o.k.domein] || '', eigenaar: persoonVanDomein(o.k.domein) });
   });
   (wp.verbanden || []).filter(v => v.status === 'bevestigd').slice(0, 2).forEach(v => punten.push({ soort: 'verband', kop: 'Bevestigd verband: ' + v.label, tekst: v.zin + ' Samenhang, geen bewezen oorzaak.', vraag: 'Is dit herkenbaar op de winkelvloer?' }));
   if (hr && hr.totaal) {
@@ -96,7 +101,7 @@ function bouw(wp, hr, opt) {
     if (t.proeftijd) d.push(t.proeftijd + ' proeftijd(en) die binnenkort aflopen');
     if (t.wacht) d.push(t.wacht + ' document(en) waar nog op de medewerker gewacht wordt (tekenen of formulier)');
     if (t.vertrek) d.push(t.vertrek + ' vertrek(ken) deze of volgende week');
-    if (d.length) punten.push({ soort: 'hr', kop: 'Open acties bij de store managers', tekst: d.join('; ') + '.', vraag: 'Waar moeten Nynke en Lisa de store managers aan herinneren?' });
+    if (d.length) punten.push({ soort: 'hr', kop: 'Open acties bij de store managers', tekst: d.join('; ') + '.', vraag: 'Wat pakt Nynke op voor het personeel en waar herinnert Lisa de store managers aan?' });
   }
 
   // 3. Goed nieuws: beste winkel per KPI (alleen groen, genoeg metingen)
@@ -109,7 +114,7 @@ function bouw(wp, hr, opt) {
     goed.push({ label, naam: lijst[0].w.naam, f: lijst[0].x.f, sla: sla[key] ? sla[key].f : '-' });
   });
 
-  return { periode: wp.periode, laatsteMaand: wp.laatsteMaand, bezoek, punten, goed, hr: hr && hr.totaal ? hr.totaal : null, metVerdeling: bezoek.some(b => b.persoon), aantalWinkels: (wp.winkels || []).length };
+  return { periode: wp.periode, laatsteMaand: wp.laatsteMaand, bezoek, punten, goed, hr: hr && hr.totaal ? hr.totaal : null, metVerdeling: bezoek.some(b => b.taken.some(t => t.persoon)), aantalWinkels: (wp.winkels || []).length };
 }
 
 // ---- mail ----
@@ -120,10 +125,10 @@ const onderwerp = (r, d) => 'Weekagenda ' + korteDatum(d) + ': ' + (r.bezoek.len
 function bezoekKaart(b) {
   const kleur = b.ernst === 'rood' ? ROOD : ORANJE;
   return '<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr><td style="padding:12px 14px;background:#f8f3f0;border-radius:8px;border-left:4px solid ' + kleur + ';' + F + 'font-size:13px;color:#333d3a;line-height:1.55">'
-    + '<div style="font-size:15px;font-weight:700">' + esc(b.naam) + (b.persoon ? ' <span style="font-size:12px;font-weight:400;color:#888078">→ ' + esc(b.persoon) + '</span>' : '') + (b.combinatie ? ' <span style="font-size:11px;color:' + ROOD + '">meerdere gebieden</span>' : '') + '</div>'
+    + '<div style="font-size:15px;font-weight:700">' + esc(b.naam) + (b.combinatie ? ' <span style="font-size:11px;color:' + ROOD + '">meerdere gebieden</span>' : '') + '</div>'
     + (b.cijfers.length ? '<div style="color:#888078;font-size:12px;margin:2px 0 6px">' + b.cijfers.map(c => esc(c.label) + ' <strong style="color:' + (c.status === 'rood' ? ROOD : ORANJE) + '">' + esc(c.f) + '</strong> (SLA ' + esc(c.sla) + ')').join(' &middot; ') + '</div>' : '')
     + '<ul style="margin:0 0 6px;padding-left:18px">' + b.redenen.map(x => '<li>' + esc(x.titel) + '</li>').join('') + (b.meer ? '<li style="color:#888078">+ ' + b.meer + ' ander(e) signaal/signalen in het dashboard</li>' : '') + '</ul>'
-    + (b.focus.length ? '<div><strong>Waar op letten:</strong> ' + b.focus.map(esc).join(' &middot; ') + '</div>' : '')
+    + b.taken.map(t => '<div style="margin-top:3px"><strong>' + (t.persoon ? esc(t.persoon) : 'Waar op letten') + ':</strong> ' + t.focus.map(esc).join(' &middot; ') + '</div>').join('')
     + (b.notitie ? '<div style="color:#888078;font-size:12px;margin-top:4px">' + esc(b.notitie) + '</div>' : '')
     + '</td></tr></table>';
 }
@@ -135,9 +140,9 @@ function html(r, opt) {
     + '<p style="' + st + ';margin:0 0 4px">Goedemorgen Mischa,</p>'
     + '<p style="' + st + ';margin:0 0 6px">Dit is de weekagenda voor ' + esc(datumNL(opt.nu)) + '. Cijfers: ' + esc(r.periode) + ' (laatste 3 afgesloten maanden), training is de stand van nu.</p>'
     + '<h3 style="' + h + '">Waar kun je Nynke en Lisa heen sturen?</h3>'
-    + (r.bezoek.length ? (r.metVerdeling ? '' : '<p style="' + F + 'font-size:12px;color:#888078;margin:0 0 8px">Gesorteerd op zwaarte, de zwaarste winkel staat bovenaan.</p>') + r.bezoek.map(bezoekKaart).join('') : '<p style="' + st + ';margin:0">Geen enkele winkel heeft nu een rood of oranje signaal.</p>')
+    + (r.bezoek.length ? ('<p style="' + F + 'font-size:12px;color:#888078;margin:0 0 8px">Gesorteerd op zwaarte, de zwaarste winkel staat bovenaan.' + (r.metVerdeling ? ' Lisa ondersteunt de store managers, Nynke het personeel.' : '') + '</p>') + r.bezoek.map(bezoekKaart).join('') : '<p style="' + st + ';margin:0">Geen enkele winkel heeft nu een rood of oranje signaal.</p>')
     + '<h3 style="' + h + '">Bespreekpunten voor de weekly</h3>'
-    + (r.punten.length ? '<ol style="' + st + ';margin:0;padding-left:20px">' + r.punten.map(p => '<li style="margin-bottom:10px"><strong>' + esc(p.kop) + '</strong><br>' + esc(p.tekst) + (p.vraag ? '<br><em style="color:#888078">Vraag: ' + esc(p.vraag) + '</em>' : '') + '</li>').join('') + '</ol>' : '<p style="' + st + ';margin:0">Niets opvallends deze week.</p>')
+    + (r.punten.length ? '<ol style="' + st + ';margin:0;padding-left:20px">' + r.punten.map(p => '<li style="margin-bottom:10px"><strong>' + esc(p.kop) + '</strong><br>' + esc(p.tekst) + (p.vraag ? '<br><em style="color:#888078">Vraag: ' + esc(p.vraag) + (p.eigenaar ? ' &middot; Eigenaar: ' + esc(p.eigenaar) : '') + '</em>' : '') + '</li>').join('') + '</ol>' : '<p style="' + st + ';margin:0">Niets opvallends deze week.</p>')
     + (r.goed.length ? '<h3 style="' + h + '">Goed om te noemen</h3><ul style="' + st + ';margin:0;padding-left:18px">' + r.goed.map(g => '<li>' + esc(g.label) + ': <strong>' + esc(g.naam) + '</strong> ' + esc(g.f) + ' (SLA ' + esc(g.sla) + ')</li>').join('') + '</ul>' : '')
     + (url ? '<p style="' + st + ';margin:20px 0 0"><a href="' + esc(url) + '" style="color:' + GROEN + '">Open Winkelprestaties in het HR Dashboard</a></p>' : '')
     + (r.fouten && r.fouten.length ? '<p style="' + F + 'font-size:12px;color:' + ROOD + ';margin:14px 0 0">Let op, niet alle bronnen waren beschikbaar: ' + esc(r.fouten.join(' · ')) + '</p>' : '')
@@ -149,15 +154,15 @@ function plain(r, opt) {
   const l = ['Weekagenda ' + datumNL(opt.nu), 'Cijfers: ' + r.periode + ' (laatste 3 afgesloten maanden), training = stand van nu', '', 'WAAR KUN JE NYNKE EN LISA HEEN STUREN?'];
   if (!r.bezoek.length) l.push('Geen enkele winkel heeft nu een rood of oranje signaal.');
   r.bezoek.forEach((b, i) => {
-    l.push((i + 1) + '. ' + b.naam + (b.persoon ? ' -> ' + b.persoon : '') + ' [' + b.ernst + ']');
+    l.push((i + 1) + '. ' + b.naam + ' [' + b.ernst + ']');
     if (b.cijfers.length) l.push('   ' + b.cijfers.map(c => c.label + ' ' + c.f + ' (SLA ' + c.sla + ')').join(' | '));
     b.redenen.forEach(x => l.push('   - ' + x.titel));
     if (b.meer) l.push('   - + ' + b.meer + ' ander(e) signaal/signalen in het dashboard');
-    if (b.focus.length) l.push('   Waar op letten: ' + b.focus.join(' | '));
+    b.taken.forEach(t => l.push('   ' + (t.persoon || 'Waar op letten') + ': ' + t.focus.join(' | ')));
     if (b.notitie) l.push('   ' + b.notitie);
   });
   l.push('', 'BESPREEKPUNTEN VOOR DE WEEKLY');
-  r.punten.forEach((p, i) => { l.push((i + 1) + '. ' + p.kop, '   ' + p.tekst); if (p.vraag) l.push('   Vraag: ' + p.vraag); });
+  r.punten.forEach((p, i) => { l.push((i + 1) + '. ' + p.kop, '   ' + p.tekst); if (p.vraag) l.push('   Vraag: ' + p.vraag + (p.eigenaar ? ' (eigenaar: ' + p.eigenaar + ')' : '')); });
   if (!r.punten.length) l.push('Niets opvallends deze week.');
   if (r.goed.length) { l.push('', 'GOED OM TE NOEMEN'); r.goed.forEach(g => l.push('- ' + g.label + ': ' + g.naam + ' ' + g.f + ' (SLA ' + g.sla + ')')); }
   if (opt.url) l.push('', 'Winkelprestaties: ' + opt.url);
@@ -187,4 +192,4 @@ async function laad(opt) {
   return r;
 }
 
-module.exports = { bouw, html, plain, onderwerp, laad, hrTelling, persoonVan, FOCUS, VRAAG };
+module.exports = { bouw, html, plain, onderwerp, laad, hrTelling, persoonVanDomein, FOCUS, VRAAG };

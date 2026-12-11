@@ -22,7 +22,12 @@ assert.deepStrictEqual(r.bezoek.map(b => b.aandacht), r.bezoek.map(b => b.aandac
 const zd = r.bezoek.find(b => b.naam === 'Zuidas'), ad = r.bezoek.find(b => b.naam === 'Admiraal de Ruijterweg');
 assert.ok(zd && zd.ernst === 'rood' && zd.combinatie, 'Zuidas: MG laag + loonkosten hoog = meerdere gebieden');
 assert.ok(/weekend/i.test(zd.notitie) && /20:00/.test(ad.notitie), 'praktische notities per winkel');
-assert.ok(zd.focus.length >= 1 && zd.cijfers.some(c => c.label === 'MG'), 'focus + cijfers t.o.v. SLA');
+assert.ok(zd.taken.length >= 1 && zd.cijfers.some(c => c.label === 'MG'), 'focus + cijfers t.o.v. SLA');
+// standaardverdeling: Lisa = store managers (gast, kwaliteit, kosten), Nynke = personeel (training, team)
+assert.deepStrictEqual(zd.taken.map(t => t.persoon), ['Lisa'], 'Zuidas: alleen Lisa (gast + kosten)');
+assert.strictEqual(zd.taken[0].focus.length, 2);
+assert.deepStrictEqual(r.bezoek.find(b => b.naam === 'Middenweg').taken.map(t => t.persoon), ['Nynke'], 'Middenweg: verzuim = Nynke');
+assert.ok(r.metVerdeling);
 assert.ok(!r.bezoek.some(b => b.naam === 'Amstelveenseweg'), 'winkel zonder signalen staat niet in het bezoekadvies');
 
 // 2. Bespreekpunten
@@ -41,14 +46,16 @@ r = WA.bouw(wp, hr);
 const hp = r.punten.find(p => p.soort === 'hr');
 assert.ok(hp && /1 aflopend/.test(hp.tekst) && /2 document/.test(hp.tekst) && !/proeftijd/.test(hp.tekst), 'alleen niet-lege HR-onderdelen');
 
-// 5. Verdeling Nynke/Lisa (optioneel via config)
-C.WEEKAGENDA_VERDELING = { Nynke: ['Zuidas'], Lisa: ['Admiraal'] };
+// 5. Verdeling is aanpasbaar; zonder verdeling één lijst 'Waar op letten'
+C.WEEKAGENDA_VERDELING = { Nynke: ['kosten'], Lisa: ['gast'] };
 r = WA.bouw(wp, null);
-assert.strictEqual(r.bezoek.find(b => b.naam === 'Zuidas').persoon, 'Nynke');
-assert.strictEqual(r.bezoek.find(b => b.naam === 'Admiraal de Ruijterweg').persoon, 'Lisa');
-assert.ok(r.metVerdeling);
-assert.ok(/→ Nynke/.test(WA.html(r)) && /-> Lisa/.test(WA.plain(r)));
+assert.deepStrictEqual(r.bezoek.find(b => b.naam === 'Zuidas').taken.map(t => t.persoon).sort(), ['Lisa', 'Nynke']);
+assert.ok(/Nynke:/.test(WA.html(r)) && /Lisa:/.test(WA.plain(r)));
 C.WEEKAGENDA_VERDELING = {};
+r = WA.bouw(wp, null);
+assert.deepStrictEqual(r.bezoek.find(b => b.naam === 'Zuidas').taken.map(t => t.persoon), ['']);
+assert.ok(!r.metVerdeling && /Waar op letten:/.test(WA.plain(r)));
+C.WEEKAGENDA_VERDELING = { Lisa: ['gast', 'kwaliteit', 'kosten'], Nynke: ['training', 'team'] };
 
 // 6. Mail: onderwerp, html en tekst; HTML-escaping
 r = WA.bouw(wp, hr); r.fouten = ['Academy: <kapot>'];
