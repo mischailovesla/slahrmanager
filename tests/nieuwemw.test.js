@@ -59,4 +59,14 @@ assert.ok(/Welkom/.test(mn.subject) && mn.html.indexOf('https://x.test/wizard.ht
 assert.ok(/Reminder/.test(me.subject) && /ID document/.test(me.text) && !/Persoonsgegevens/.test(me.text.split('Still to do:')[1].split('\n')[0]));
 // aanbod vult het indienstformulier voor
 assert.deepStrictEqual(N.aanbodVoorinvullen({ winkel_code: 'KP', aanbod: { functie: 'SM', startdatum: '2027-01-04', uren: '38' } }), { vestiging: 'KP', datumIndienst: '2027-01-04', uren: '38', functie: 'Store Manager' });
+
+// --- v0.66.0: verloop, opruimen, retourmail, dag-1-token ---
+assert.strictEqual(ID.verloopStatus('2026-12-01', nu), 'verlopen'); assert.strictEqual(ID.verloopStatus('2027-02-01', nu), 'binnenkort'); assert.strictEqual(ID.verloopStatus('2030-01-01', nu), 'ok'); assert.strictEqual(ID.verloopStatus('', nu), '');
+assert.ok(ID.opruimenKan('2031-12-31', new Date(2032, 0, 2))); assert.ok(!ID.opruimenKan('2031-12-31', new Date(2031, 11, 31, 10))); assert.ok(!ID.opruimenKan(null, nu));
+const rm = N.retourMail(Object.assign({}, r, { taal: 'NL' }), 'https://x.test/w', 'foto onscherp'); assert.ok(/opnieuw/.test(rm.subject) && rm.text.indexOf('foto onscherp') > -1 && rm.html.indexOf('https://x.test/w') > -1);
+assert.ok(/new copy/.test(N.retourMail(Object.assign({}, r, { taal: 'EN' }), 'x', 'blurry').subject));
+const d1 = N.leesDag1Token(N.maakDag1Token(r)); assert.strictEqual(d1.m, 'abc-123');
+assert.throws(() => N.leesDag1Token(N.maakToken(r)));                       // wizardtoken werkt niet als dag-1-link
+assert.throws(() => U.leesToken(N.maakDag1Token(r)));                       // dag-1-link werkt niet in de losse pagina's
+assert.throws(() => N.leesDag1Token(N.maakDag1Token(r), new Date(Date.now() + 60 * 864e5)));  // verlopen na 45 dagen
 console.log('nieuwemw tests OK');

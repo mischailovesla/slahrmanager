@@ -80,7 +80,7 @@ async function registreer(m, type, bestanden) {
   const behouden = type === m.id_type ? oud.filter(o => !nieuw.some(n => n.key === o.key)) : [];
   const weg = oud.filter(o => !behouden.includes(o)).map(o => o.pad);
   const alle = behouden.concat(nieuw);
-  const { error: ue } = await db.from('hr_medewerkers').update({ id_type: type, id_bestanden: alle, id_ontvangen_op: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', m.id);
+  const { error: ue } = await db.from('hr_medewerkers').update({ id_type: type, id_bestanden: alle, id_ontvangen_op: new Date().toISOString(), id_retour_reden: null, updated_at: new Date().toISOString() }).eq('id', m.id);
   if (ue) throw new Error('hr_medewerkers: ' + ue.message + (/column|relation/i.test(ue.message) ? ' (migratie 0028 gedraaid?)' : ''));
   if (weg.length) await db.storage.from(BUCKET).remove(weg).catch(e => console.warn('oude ID-bestanden opruimen:', e.message));
   return { id_type: type, id_bestanden: alle };
@@ -101,4 +101,19 @@ function bewaarTot(uitdienst) {
   return (d.getFullYear() + 5) + '-12-31';
 }
 
-module.exports = { BUCKET, MAX_BYTES, SOORTEN, MIME, magic, mimeKlopt, controleer, sleutelsVan, startUpload, registreer, compleet, signedUrl, bewaarTot };
+// Verloop van het document: 'verlopen' | 'binnenkort' (binnen 90 dagen) | 'ok' | '' (nog niet ingevuld). nu = Date.
+function verloopStatus(geldigTot, nu) {
+  const m = String(geldigTot || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3], 12), dagen = Math.floor((d - (nu || new Date())) / 864e5);
+  return dagen < 0 ? 'verlopen' : dagen <= 90 ? 'binnenkort' : 'ok';
+}
+// Is de bewaartermijn verstreken? (id_bewaren_tot = jjjj-12-31)
+const opruimenKan = (bewarenTot, nu) => { const m = String(bewarenTot || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return !!m && new Date(+m[1], +m[2] - 1, +m[3], 23, 59) < (nu || new Date()); };
+// Verwijdert de bestanden uit de opslag en leegt de verwijzing. Geeft aantal bestanden terug.
+async function verwijderBestanden(m) {
+  const pad = (m.id_bestanden || []).map(b => b.pad); if (!pad.length) return 0;
+  const { error } = await admin().storage.from(BUCKET).remove(pad); if (error) throw new Error('Storage: ' + error.message);
+  return pad.length;
+}
+
+module.exports = { verloopStatus, opruimenKan, verwijderBestanden, BUCKET, MAX_BYTES, SOORTEN, MIME, magic, mimeKlopt, controleer, sleutelsVan, startUpload, registreer, compleet, signedUrl, bewaarTot };

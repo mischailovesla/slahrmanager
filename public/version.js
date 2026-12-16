@@ -2,6 +2,13 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.66.0', datum: '16-12-2026', titel: 'Nieuwe medewerker: ID controleren, retour, dag 1 en bewaartermijn', punten: [
+    'In het tabblad <b>Nieuwe medewerker</b> kun je de ID-kopie nu <b>controleren</b>: je vult in tot wanneer het document geldig is. Verloopt het vóór de startdatum of is het al verlopen, dan wordt het geweigerd. Verloopt het binnen 3 maanden, dan zie je een waarschuwing.',
+    '<b>Retour</b>: klopt de foto niet (onscherp, achterkant mist), dan stuur je hem terug met een reden. De medewerker krijgt een mail (NL of EN), de oude kopie wordt verwijderd en de herinneringen starten opnieuw. De andere stappen blijven bewaard.',
+    '<b>SM-link</b>: een link voor de store manager met één knop <b>Ja, origineel gezien</b>. Hij laat geen gegevens zien en werkt alleen voor deze ene medewerker (45 dagen geldig). Het resultaat zie je terug in de lijst en in het logboek.',
+    '<b>Uit dienst</b> zetten rekent uit tot wanneer de ID-kopie bewaard mag blijven: 31 december van het vijfde jaar na het jaar van uitdiensttreding. Daarna verschijnt de knop <b>ID-kopie verwijderen</b>. Er wordt nooit automatisch iets verwijderd.',
+    'Voor de beheerder: voer eerst <code>supabase/migrations/0029_medewerkers_controle.sql</code> uit in de Supabase SQL Editor.'
+  ] },
   { nummer: '0.65.0', datum: '16-12-2026', titel: 'Nieuwe medewerker: één wizard met ID-kopie (voorbereiding op het eigen roosterprogramma)', punten: [
     'Nieuw tabblad <b>Nieuwe medewerker</b> (Instroom): vul naam, e-mail, winkel en taal in, eventueel meteen het aanbod (functie, startdatum, contractvorm, uren, duur). De medewerker krijgt één mail met een link naar een wizard met drie stappen: persoonsgegevens, kopie ID, loonheffingsverklaring.',
     '<b>Kopie ID</b>: paspoort of ID-kaart (geen rijbewijs), voor- en achterkant, via de telefooncamera of een bestand. De foto wordt gecontroleerd op formaat en echt bestandstype. De kopie staat in een aparte, afgeschermde opslag, gaat <b>niet</b> mee naar de salarisadministratie en HR opent hem alleen via een korte link die gelogd wordt.',

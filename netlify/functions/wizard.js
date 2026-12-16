@@ -30,7 +30,7 @@ exports.handler = async (event) => {
       return json(200, { success: true, naam: N.naamVan(x), voornaam: x.voornaam, taal: x.taal, winkel: x.winkel_code, status: x.status, stappen: x.voortgang,
         links: { gegevens: '/indienst.html?t=' + encodeURIComponent(p.t), loon: '/loonheffing.html?t=' + encodeURIComponent(p.t) },
         soorten: Object.keys(ID.SOORTEN).map(k => ({ code: k, label: ID.SOORTEN[k].label, labelEN: ID.SOORTEN[k].labelEN, bestanden: ID.SOORTEN[k].bestanden })),
-        id: { type: x.id_type, aantal: (x.id_bestanden || []).length, compleet: ID.compleet(x) } });
+        retour: x.id_retour_reden || '', id: { type: x.id_type, aantal: (x.id_bestanden || []).length, compleet: ID.compleet(x) } });
     }
     if (p.stap === 'id-start') {
       if (!ID.SOORTEN[p.type]) throw new Error('Kies eerst het soort identiteitsbewijs. · Choose the type of ID first.');

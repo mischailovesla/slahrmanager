@@ -59,7 +59,7 @@
       idTitel: 'Identiteitsbewijs uploaden', idSub: 'Kies welk document je gebruikt. Een rijbewijs is niet toegestaan.', kaart: 'ID-kaart', paspoort: 'Paspoort', terug: '← Terug',
       kies: 'Foto maken of bestand kiezen', gekozen: 'Gekozen', verstuur: 'Versturen', bezigTxt: 'Bezig met uploaden…', verplicht: 'Voeg beide kanten toe.', geenType: 'Kies eerst welk document je gebruikt.',
       tips: ['Leg het document plat op een effen ondergrond met goed licht.', 'Zorg dat alle vier de hoeken en alle tekst scherp en leesbaar zijn.', 'Je BSN mag zichtbaar blijven: we hebben die nodig voor de loonadministratie.', 'Geen foto’s van een scherm en geen kopie van een kopie.'],
-      klein: 'Deze foto is te klein of te onscherp om te lezen. Maak een nieuwe foto dichterbij of met meer licht.', klaarId: '✓ Je identiteitsbewijs is ontvangen.', ongeldig: 'Deze link is ongeldig of verlopen. Vraag HR (hr@ilovesla.com) om een nieuwe link.',
+      retourKop: 'HR heeft je identiteitsbewijs bekeken en vraagt om een nieuwe foto:', klein: 'Deze foto is te klein of te onscherp om te lezen. Maak een nieuwe foto dichterbij of met meer licht.', klaarId: '✓ Je identiteitsbewijs is ontvangen.', ongeldig: 'Deze link is ongeldig of verlopen. Vraag HR (hr@ilovesla.com) om een nieuwe link.',
       voet: 'Je gegevens worden beveiligd opgeslagen in de HR-omgeving van SLA en zijn alleen zichtbaar voor HR. Vragen? <a href="mailto:hr@ilovesla.com" style="color:#009f4b">hr@ilovesla.com</a>', fout: 'Mislukt: ' },
     en: { titel: 'Welcome to SLA, {n}!', sub: 'Before you start we need three things from you. It takes about 10 minutes in total. You can stop at any time: your progress is saved and you can always return through this page.',
       s1: 'Personal details', s1u: 'Address, date of birth, BSN and IBAN for your employment contract and salary.', s2: 'ID document', s2u: 'A photo of your passport or ID card. This is a legal obligation for us as an employer.', s3: 'Payroll tax form', s3u: 'Whether we apply the payroll tax credit. You sign digitally.',
@@ -67,7 +67,7 @@
       idTitel: 'Upload your ID', idSub: 'Choose which document you use. A driving licence is not allowed.', kaart: 'ID card', paspoort: 'Passport', terug: '← Back',
       kies: 'Take a photo or choose a file', gekozen: 'Selected', verstuur: 'Submit', bezigTxt: 'Uploading…', verplicht: 'Please add both sides.', geenType: 'Please choose which document you use first.',
       tips: ['Lay the document flat on a plain surface with good light.', 'Make sure all four corners and all text are sharp and readable.', 'Your BSN may stay visible: we need it for payroll.', 'No photos of a screen and no copy of a copy.'],
-      klein: 'This photo is too small or too blurry to read. Take a new photo closer up or with more light.', klaarId: '✓ Your ID has been received.', ongeldig: 'This link is invalid or has expired. Ask HR (hr@ilovesla.com) for a new link.',
+      retourKop: 'HR has looked at your ID and asks for a new photo:', klein: 'This photo is too small or too blurry to read. Take a new photo closer up or with more light.', klaarId: '✓ Your ID has been received.', ongeldig: 'This link is invalid or has expired. Ask HR (hr@ilovesla.com) for a new link.',
       voet: 'Your details are stored securely in SLA’s HR environment and are only visible to HR. Questions? <a href="mailto:hr@ilovesla.com" style="color:#009f4b">hr@ilovesla.com</a>', fout: 'Failed: ' }
   };
   var g = function (id) { return document.getElementById(id); }, tx = function (k) { return TX[taal][k]; };
@@ -95,6 +95,7 @@
     if (scherm === 'id') return renderId();
     var s = info.stappen, volgende = !s.gegevens ? 1 : !s.id ? 2 : !s.loon ? 3 : 0;
     var h = '<h1>' + esc(tx('titel').replace('{n}', info.voornaam || info.naam)) + '</h1><p class="sub">' + esc(tx('sub')) + '</p>';
+    if (info.retour && !s.id) h += '<div class="melding oranje"><strong>' + esc(tx('retourKop')) + '</strong><br>' + esc(info.retour) + '</div>';
     if (volgende === 0) h += '<div class="melding groen">' + esc(tx('alles')) + '</div>';
     h += stapHtml(1, tx('s1'), tx('s1u'), s.gegevens, volgende === 1, '<a class="btn" href="' + esc(info.links.gegevens) + '">' + esc(tx('start')) + '</a>');
     h += stapHtml(2, tx('s2'), tx('s2u'), s.id, volgende === 2, '<button class="btn" id="id-start">' + esc(tx('start')) + '</button>');
@@ -105,7 +106,7 @@
     if (g('id-opnieuw')) g('id-opnieuw').onclick = function () { scherm = 'id'; fout = ''; gekozen = {}; soort = ''; render(); window.scrollTo(0, 0); };
   }
   function renderId() {
-    var h = '<button class="terug" id="terug">' + esc(tx('terug')) + '</button><h1>' + esc(tx('idTitel')) + '</h1><p class="sub">' + esc(tx('idSub')) + '</p>' + (fout ? '<div class="melding rood">' + esc(fout) + '</div>' : '');
+    var h = '<button class="terug" id="terug">' + esc(tx('terug')) + '</button><h1>' + esc(tx('idTitel')) + '</h1><p class="sub">' + esc(tx('idSub')) + '</p>' + (fout ? '<div class="melding rood">' + esc(fout) + '</div>' : '') + (info.retour ? '<div class="melding oranje">' + esc(info.retour) + '</div>' : '');
     h += '<div class="keuze">' + info.soorten.map(function (k) { return '<label class="' + (soort === k.code ? 'sel' : '') + '"><input type="radio" name="soort" value="' + esc(k.code) + '"' + (soort === k.code ? ' checked' : '') + '>' + esc(taal === 'en' ? k.labelEN : k.label) + '</label>'; }).join('') + '</div>';
     var k = info.soorten.filter(function (x) { return x.code === soort; })[0];
     if (k) {

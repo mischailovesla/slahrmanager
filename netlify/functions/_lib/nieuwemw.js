@@ -115,6 +115,29 @@ function mailTeksten(r, link, opties) {
 const uitnodigingMail = (r, link) => mailTeksten(r, link, {});
 const herinneringMail = (r, link, open) => mailTeksten(r, link, { herinnering: true, open });
 
+const RETOUR = {
+  NL: { onderwerp: 'Je identiteitsbewijs moet opnieuw', intro: 'We hebben je identiteitsbewijs bekeken, maar we hebben een nieuwe foto nodig.', reden: 'Reden:', actie: 'Wil je het opnieuw uploaden? Dat kost twee minuten. Je andere stappen blijven bewaard.', knop: 'Opnieuw uploaden' },
+  EN: { onderwerp: 'We need a new copy of your ID', intro: 'We have looked at your ID, but we need a new photo.', reden: 'Reason:', actie: 'Could you upload it again? It takes two minutes. Your other steps are saved.', knop: 'Upload again' }
+};
+function retourMail(r, link, reden) {
+  const L = RETOUR[r.taal === 'EN' ? 'EN' : 'NL'], T0 = TXT[r.taal === 'EN' ? 'EN' : 'NL'], esc = T.esc, vn = esc(String(r.voornaam || '').trim() || naamVan(r));
+  const html = T.slaWrap(T.slaHead('#f5a623', T0.uitSub) + '<tr><td style="padding:32px 36px 28px"><p style="' + F + 'font-size:16px;font-weight:700;color:#333d3a;margin:0 0 14px">' + T0.hallo + ' ' + vn + ',</p>'
+    + '<p style="' + P14 + 'line-height:1.7;margin:0 0 12px">' + esc(L.intro) + '</p><p style="' + P14 + 'line-height:1.7;margin:0 0 12px;background:#fff4e0;border-radius:8px;padding:10px 14px"><strong>' + esc(L.reden) + '</strong> ' + esc(reden) + '</p>'
+    + '<p style="' + P14 + 'line-height:1.7;margin:0 0 20px">' + esc(L.actie) + '</p><table cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="background:#009f4b;border-radius:8px"><a href="' + esc(link) + '" style="display:inline-block;padding:13px 26px;' + F + 'font-size:15px;font-weight:700;color:#fff;text-decoration:none">&rarr; ' + esc(L.knop) + '</a></td></tr></table>'
+    + '<p style="' + P14 + 'line-height:1.7;margin:18px 0 0">' + esc(T0.groet) + '<br><strong>' + esc(T0.team) + '</strong></p></td></tr>' + T.slaFoot());
+  const text = T0.hallo + ' ' + (String(r.voornaam || '').trim() || naamVan(r)) + ',\n\n' + L.intro + '\n' + L.reden + ' ' + reden + '\n\n' + L.actie + '\n' + L.knop + ': ' + link + '\n\n' + T0.groet + '\n' + T0.team;
+  return { subject: L.onderwerp, html, text };
+}
+// Dag-1-link voor de store manager: één klik "originele ID gezien". Eigen soort (idgezien), werkt dus nergens anders. 45 dagen geldig.
+const DAG1_DAGEN = 45;
+const maakDag1Token = r => U.tekenToken({ s: 'idgezien', m: r.id, d: new Date().toISOString().slice(0, 10) });
+function leesDag1Token(t, nu) {
+  const d = U.leesGetekend(t, 'Ongeldige link.');
+  if (d.s !== 'idgezien' || !d.m) throw new Error('Ongeldige link.');
+  if (U.tokenLeeftijdDagen(d.d, nu) > DAG1_DAGEN) throw new Error('Deze link is verlopen. Vraag HR om een nieuwe.');
+  return d;
+}
+
 // ---- Voortgang ----
 // Stap 1 en 3 staan in hr_uploads (soort 'loon': key 'indienst' en key 'loon'), stap 2 in hr_medewerkers.id_bestanden.
 const heeftKey = (uploads, key) => (uploads || []).some(u => (u.bestanden || []).some(b => b.key === key));
@@ -191,4 +214,4 @@ const aanbodVoorinvullen = r => {
   return uit;
 };
 
-module.exports = { FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };
+module.exports = { retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };

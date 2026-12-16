@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#009f4b"><title>SLA · Originele ID gezien</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>:root{--groen:#009f4b;--donker:#333d3a;--grijs:#888078;--zand:#f8f3f0}*{box-sizing:border-box}body{margin:0;font-family:'DM Sans',Arial,sans-serif;background:var(--zand);color:var(--donker);line-height:1.5}
+.wrap{max-width:480px;margin:0 auto;padding:28px 16px}.logo{font-size:30px;font-weight:700;color:var(--groen)}.card{background:#fff;border-radius:14px;padding:26px 24px;margin-top:20px;box-shadow:0 6px 24px rgba(51,61,58,.08)}
+h1{font-size:1.15rem;margin:0 0 8px}p{margin:0 0 16px}.btn{width:100%;padding:14px;border:0;border-radius:10px;background:var(--groen);color:#fff;font:inherit;font-size:1rem;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5}
+.m{border-radius:8px;padding:12px 14px;font-size:.9rem;border-left:4px solid}.g{background:#e6f7ee;color:#006b30;border-color:var(--groen)}.r{background:#fdecea;color:#8a1c12;border-color:#c0392b}</style></head>
+<body><div class="wrap"><div class="logo">SLA</div><div class="card" id="card"><p>Even geduld…</p></div></div>
+<script>
+(function(){
+  var t=new URLSearchParams(location.search).get('t')||'',c=document.getElementById('card');
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(x){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]})};
+  var dt=function(i){var d=new Date(i);return d.toLocaleDateString('nl-NL',{timeZone:'Europe/Amsterdam'})};
+  async function post(b){var r=await fetch('/api/id-gezien',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({t:t},b))});return r.json()}
+  function toon(r){
+    if(r.gezien){c.innerHTML='<h1>✓ Al bevestigd</h1><div class="m g">Het originele identiteitsbewijs van <strong>'+esc(r.naam)+'</strong> is op '+esc(dt(r.gezienOp))+' door een store manager gezien. Je hoeft niets meer te doen.</div>';return}
+    c.innerHTML='<h1>Originele ID gezien?</h1><p>Heb je het <strong>originele</strong> identiteitsbewijs (paspoort of ID-kaart, geen rijbewijs) van <strong>'+esc(r.naam)+'</strong> ('+esc(r.winkel)+') gezien en klopt het met de persoon?</p><button class="btn" id="b">Ja, origineel gezien</button><div id="f"></div>';
+    document.getElementById('b').onclick=async function(){this.disabled=true;var x=await post({stap:'bevestig'});if(x.success)toon({gezien:true,naam:r.naam,gezienOp:x.gezienOp});else{document.getElementById('f').innerHTML='<div class="m r" style="margin-top:12px">'+esc(x.bericht)+'</div>';this.disabled=false}};
+  }
+  post({}).then(function(r){if(!r.success)throw new Error(r.bericht);toon(r)}).catch(function(e){c.innerHTML='<div class="m r">'+esc(e.message||'Ongeldige link')+'</div>'});
+})();
+</script></body></html>

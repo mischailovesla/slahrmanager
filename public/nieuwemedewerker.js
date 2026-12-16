@@ -14,15 +14,29 @@
   function leegForm() { ['nm-voornaam', 'nm-tussen', 'nm-achternaam', 'nm-email', 'nm-start', 'nm-uren', 'nm-eind'].forEach(function (i) { g(i).value = ''; }); g('nm-functie').value = ''; g('nm-vorm').value = ''; g('nm-duur').value = 'bepaald'; urenAan(); }
   function urenAan() { var v = g('nm-vorm').value; g('nm-uren').disabled = v === 'oproep'; if (v === 'oproep') g('nm-uren').value = ''; g('nm-eind').disabled = g('nm-duur').value === 'onbepaald'; if (g('nm-eind').disabled) g('nm-eind').value = ''; }
   function stap(ok, label) { return '<span class="badge ' + (ok ? 'bg' : 'boat') + '" title="' + esc(label) + '">' + (ok ? '✓ ' : '· ') + esc(label) + '</span> '; }
+  function vlaggen(m) {
+    var h = '';
+    if (m.id_gecontroleerd_op) h += '<br><span class="badge bg" title="Gecontroleerd door ' + esc(m.id_gecontroleerd_door || '') + '">ID gecontroleerd · geldig tot ' + kort(m.id_geldig_tot) + '</span>';
+    if (m.id_verloop === 'verlopen') h += '<br><span class="badge br">ID verlopen</span>'; else if (m.id_verloop === 'binnenkort') h += '<br><span class="badge bo">ID verloopt binnen 3 mnd</span>';
+    h += m.id_origineel_gezien_op ? '<br><span class="badge bg">Origineel gezien ' + kort(m.id_origineel_gezien_op) + '</span>' : (m.id_gecontroleerd_op && m.status !== 'uit_dienst' ? '<br><span class="badge boat">Origineel nog niet gezien</span>' : '');
+    if (m.id_retour_reden) h += '<br><span class="badge bo" title="' + esc(m.id_retour_reden) + '">Retour: ' + esc(m.id_retour_reden.slice(0, 40)) + '</span>';
+    if (m.id_bewaren_tot) h += '<br><span style="color:#888;font-size:.72rem">ID bewaren tot ' + kort(m.id_bewaren_tot) + '</span>';
+    return h;
+  }
   function rij(m) {
     var st = STATUS[m.status] || [m.status, 'boat'], v = m.voortgang || {}, a = m.aanbod || {}, f = (data.functies.filter(function (x) { return x.code === a.functie; })[0] || {}).label || '';
     var info = [f, a.startdatum ? 'start ' + kort(a.startdatum) : '', a.vorm === 'oproep' ? 'oproep' : a.uren ? a.uren + ' u/wk' : ''].filter(Boolean).join(' · ');
     var acties = '';
+    var idKlaar = m.voortgang && m.voortgang.id;
+    if (idKlaar && ['uitgenodigd', 'gegevens_binnen', 'gecontroleerd'].indexOf(m.status) > -1) acties += '<button class="btn bp bsm" data-nm="controleren" data-id="' + esc(m.id) + '" type="button">' + (m.id_gecontroleerd_op ? 'Opnieuw controleren' : 'ID controleren') + '</button> <button class="btn bd bsm" data-nm="retour" data-id="' + esc(m.id) + '" type="button">Retour</button> ';
+    if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="dag1" data-id="' + esc(m.id) + '" type="button" title="Link voor de store manager: originele ID gezien">SM-link</button> ';
+    if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst' && m.status !== 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="uitdienst" data-id="' + esc(m.id) + '" type="button">Uit dienst</button> ';
+    if (m.id_opruimen) acties += '<button class="btn bd bsm" data-nm="opruimen" data-id="' + esc(m.id) + '" type="button" style="color:#a02">ID-kopie verwijderen</button> ';
     if (m.status === 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="herinneren" data-id="' + esc(m.id) + '" type="button">Herinnering</button> ';
     if (m.id_bestanden && m.id_bestanden.length) m.id_bestanden.forEach(function (b, i) { acties += '<button class="btn bd bsm" data-nm="id" data-id="' + esc(m.id) + '" data-key="' + esc(b.key) + '" type="button">ID ' + (i + 1) + '</button> '; });
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="intrekken" data-id="' + esc(m.id) + '" type="button">Intrekken</button>';
     return '<tr><td><strong>' + esc(m.naam) + '</strong><br><span style="color:#888;font-size:.76rem">' + esc(m.email) + ' · ' + esc(m.winkel) + ' · ' + esc(m.taal) + (info ? '<br>' + esc(info) : '') + '</span></td>'
-      + '<td><span class="badge ' + st[1] + '">' + esc(st[0]) + '</span><br><span style="color:#888;font-size:.74rem">' + (m.uitgenodigd_op ? 'uitgenodigd ' + kort(m.uitgenodigd_op) : '') + (m.aantal_herinneringen ? ' · ' + m.aantal_herinneringen + '× herinnerd' : '') + '</span></td>'
+      + '<td><span class="badge ' + st[1] + '">' + esc(st[0]) + '</span><br><span style="color:#888;font-size:.74rem">' + (m.uitgenodigd_op ? 'uitgenodigd ' + kort(m.uitgenodigd_op) : '') + (m.aantal_herinneringen ? ' · ' + m.aantal_herinneringen + '× herinnerd' : '') + '</span>' + vlaggen(m) + '</td>'
       + '<td>' + stap(v.gegevens, 'Gegevens') + stap(v.id, 'ID') + stap(v.loon, 'Loonheffing') + '</td><td style="white-space:nowrap">' + acties + '</td></tr>';
   }
   function tekenLijst() {
@@ -71,6 +85,26 @@
       var id = k.getAttribute('data-id'), soort = k.getAttribute('data-nm'), m = data.medewerkers.filter(function (x) { return x.id === id; })[0];
       if (soort === 'herinneren') { k.disabled = true; var r = await actie('herinneren', id); if (r) { A().toast(r.bericht, 'ok'); await laad(); } else k.disabled = false; }
       if (soort === 'id') { var u = await actie('id-bekijken', id, { key: k.getAttribute('data-key') }); if (u) window.open(u.url, '_blank', 'noopener'); }
+      if (soort === 'controleren') {
+        var gt = prompt('Controleer de kopie (leesbaar, foto klopt, gegevens kloppen).\nTot wanneer is het document geldig? (dd-mm-jjjj)', m && m.id_geldig_tot ? kort(m.id_geldig_tot) : '');
+        if (!gt) return; var rc = await actie('controleren', id, { geldig_tot: gt.trim() }); if (rc) { A().toast(rc.bericht, 'ok'); await laad(); }
+      }
+      if (soort === 'retour') {
+        var rr = prompt('Waarom stuur je de ID terug? (komt in de mail aan de medewerker)\nBijvoorbeeld: foto onscherp, achterkant ontbreekt, document verlopen.'); if (!rr || !rr.trim()) return;
+        var r3 = await actie('retour', id, { reden: rr.trim() }); if (r3) { A().toast(r3.bericht, 'ok'); await laad(); }
+      }
+      if (soort === 'dag1') {
+        var dl = await actie('dag1-link', id); if (!dl) return;
+        try { await navigator.clipboard.writeText(dl.url); A().toast('Link gekopieerd (' + dl.dagen + ' dagen geldig): stuur hem naar de store manager', 'ok'); } catch (e2) { prompt('Kopieer deze link voor de store manager:', dl.url); }
+      }
+      if (soort === 'uitdienst') {
+        var ud = prompt('Uitdienstdatum van ' + (m ? m.naam : '') + ' (dd-mm-jjjj)?\nDe ID-kopie mag daarna bewaard blijven tot 31 december van het vijfde jaar erna.'); if (!ud) return;
+        var r4 = await actie('uit-dienst', id, { datum: ud.trim() }); if (r4) { A().toast(r4.bericht, 'ok'); await laad(); }
+      }
+      if (soort === 'opruimen') {
+        if (!confirm('De bewaartermijn van de ID-kopie van ' + (m ? m.naam : '') + ' is verstreken. Nu definitief verwijderen?')) return;
+        var r5 = await actie('id-opruimen', id); if (r5) { A().toast(r5.bericht, 'ok'); await laad(); }
+      }
       if (soort === 'intrekken') {
         var reden = prompt('Waarom trek je de uitnodiging van ' + (m ? m.naam : '') + ' in? (verplicht)\nEen eventuele ID-kopie wordt direct verwijderd.');
         if (!reden || !reden.trim()) return;

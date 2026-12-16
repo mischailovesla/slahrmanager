@@ -50,7 +50,9 @@ async function stuur(r, door, herinnering) {
 function openbaar(r) {
   return { id: r.id, naam: N.naamVan(r), voornaam: r.voornaam, tussenvoegsel: r.tussenvoegsel, achternaam: r.achternaam, email: r.email, taal: r.taal, winkel: r.winkel_code, aanbod: r.aanbod || {},
     status: r.status, voortgang: r.voortgang, id_type: r.id_type, id_bestanden: (r.id_bestanden || []).map(b => ({ key: b.key, naam_orig: b.naam_orig, bytes: b.bytes, mime: b.mime })),
-    id_ontvangen_op: r.id_ontvangen_op, uitgenodigd_op: r.uitgenodigd_op, laatste_herinnering: r.laatste_herinnering, aantal_herinneringen: r.aantal_herinneringen || 0, gegevens_binnen_op: r.gegevens_binnen_op, aangemaakt_door: r.aangemaakt_door };
+    id_ontvangen_op: r.id_ontvangen_op, uitgenodigd_op: r.uitgenodigd_op, laatste_herinnering: r.laatste_herinnering, aantal_herinneringen: r.aantal_herinneringen || 0, gegevens_binnen_op: r.gegevens_binnen_op, aangemaakt_door: r.aangemaakt_door,
+    id_geldig_tot: r.id_geldig_tot, id_verloop: ID.verloopStatus(r.id_geldig_tot), id_gecontroleerd_op: r.id_gecontroleerd_op, id_gecontroleerd_door: r.id_gecontroleerd_door, id_origineel_gezien_op: r.id_origineel_gezien_op,
+    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
 }
 
 exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
@@ -104,6 +106,56 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     await N.bijwerken(r.id, { status: 'ingetrokken', ingetrokken_op: new Date().toISOString(), ingetrokken_door: g.email, ingetrokken_reden: reden, id_bestanden: [], id_type: null, id_ontvangen_op: null });
     await logActie({ door: g.email, actie: 'intrekken', bron: 'medewerker', veld: 'status', naam, nieuw: 'ingetrokken', details: reden + (pad.length ? ' · ID-kopie verwijderd' : '') });
     return { bericht: 'Uitnodiging van ' + naam + ' ingetrokken' + (pad.length ? ' en de ID-kopie verwijderd' : '') + '.' };
+  }
+  if (actie === 'controleren') {
+    if (!ID.compleet(r)) throw new Error('De ID-kopie is nog niet compleet.');
+    if (['ingetrokken', 'uit_dienst'].includes(r.status)) throw new Error('Deze medewerker is afgesloten.');
+    const dt = N.datumOk(p.geldig_tot);
+    if (!dt) throw new Error('Vul de geldig-tot-datum van het document in (dd-mm-jjjj).');
+    const geldig = N.iso(dt), start = (r.aanbod || {}).startdatum;
+    if (ID.verloopStatus(geldig) === 'verlopen') throw new Error('Dit document is al verlopen: vraag de medewerker om een geldig document (gebruik Retour).');
+    if (start && geldig < start) throw new Error('Het document verloopt vóór de startdatum (' + N.nlDatum(start) + '): gebruik Retour.');
+    const t = new Date().toISOString();
+    const upd = { id_geldig_tot: geldig, id_gecontroleerd_op: t, id_gecontroleerd_door: g.email };
+    if (['uitgenodigd', 'gegevens_binnen'].includes(r.status)) upd.status = 'gecontroleerd';
+    await N.bijwerken(r.id, upd);
+    await logActie({ door: g.email, actie: 'controle', bron: 'medewerker', veld: 'id-kopie', naam, nieuw: 'geldig tot ' + geldig, details: ID.SOORTEN[r.id_type].label + ' gecontroleerd' });
+    const wrn = ID.verloopStatus(geldig) === 'binnenkort' ? ' Let op: het document verloopt binnen 3 maanden.' : '';
+    return { bericht: 'ID van ' + naam + ' gecontroleerd (geldig tot ' + N.nlDatum(geldig) + ').' + wrn };
+  }
+  if (actie === 'retour') {
+    const reden = String(p.reden || '').trim().slice(0, 300);
+    if (!reden) throw new Error('Geef een reden op (bijvoorbeeld: foto onscherp, achterkant ontbreekt).');
+    if (['ingetrokken', 'uit_dienst'].includes(r.status)) throw new Error('Deze medewerker is afgesloten.');
+    const verwijderd = await ID.verwijderBestanden(r);
+    const t = new Date().toISOString();
+    await N.bijwerken(r.id, { id_bestanden: [], id_type: null, id_ontvangen_op: null, id_geldig_tot: null, id_gecontroleerd_op: null, id_gecontroleerd_door: null, id_origineel_gezien_op: null, id_origineel_gezien_door: null,
+      id_retour_reden: reden, id_retour_op: t, status: 'uitgenodigd', uitgenodigd_op: t, aantal_herinneringen: 0, laatste_herinnering: null, gegevens_binnen_op: null });
+    const m = N.retourMail(r, N.wizardLink(r), reden);
+    let mailFout = ''; try { const rid = await M.verstuur({ to: r.email, subject: m.subject, text: m.text, html: m.html, tags: [{ name: 'bron', value: 'wizard' }, { name: 'type', value: 'id-retour' }] });
+      await M.logMail({ door: g.email, bron: 'wizard', type: 'id-retour', naar: r.email, naam, onderwerp: m.subject, taal: r.taal, rij: r.loonheffing_rij || null, resend_id: rid }); } catch (e) { mailFout = e.message; }
+    await logActie({ door: g.email, actie: 'retour', bron: 'medewerker', veld: 'id-kopie', naam, nieuw: 'uitgenodigd', details: reden + (verwijderd ? ' · ' + verwijderd + ' bestand(en) verwijderd' : '') });
+    return { bericht: mailFout ? 'ID teruggestuurd, maar de mail is NIET verstuurd: ' + mailFout : 'ID van ' + naam + ' teruggestuurd met reden; de medewerker heeft een mail gekregen.' };
+  }
+  if (actie === 'dag1-link') {
+    if (['ingetrokken', 'uit_dienst'].includes(r.status)) throw new Error('Deze medewerker is afgesloten.');
+    await logActie({ door: g.email, actie: 'link', bron: 'medewerker', veld: 'dag1-link', naam, nieuw: r.id, details: 'Link voor store manager aangemaakt (' + N.DAG1_DAGEN + ' dagen geldig)' });
+    return { url: require('./_lib/uploads').site() + '/id-gezien.html?t=' + N.maakDag1Token(r), dagen: N.DAG1_DAGEN };
+  }
+  if (actie === 'uit-dienst') {
+    const dt = N.datumOk(p.datum); if (!dt) throw new Error('Vul de uitdienstdatum in (dd-mm-jjjj).');
+    if (['ingetrokken', 'uit_dienst'].includes(r.status)) throw new Error('Al afgesloten.');
+    const d = N.iso(dt), tot = ID.bewaarTot(d);
+    await N.bijwerken(r.id, { status: 'uit_dienst', uit_dienst_op: d, id_bewaren_tot: tot });
+    await logActie({ door: g.email, actie: 'uit-dienst', bron: 'medewerker', veld: 'status', naam, nieuw: d, details: 'ID-kopie bewaren tot ' + N.nlDatum(tot) });
+    return { bericht: naam + ' staat uit dienst per ' + N.nlDatum(d) + '. De ID-kopie mag bewaard blijven tot ' + N.nlDatum(tot) + '.' };
+  }
+  if (actie === 'id-opruimen') {
+    if (!ID.opruimenKan(r.id_bewaren_tot)) throw new Error('De bewaartermijn is nog niet verstreken' + (r.id_bewaren_tot ? ' (tot ' + N.nlDatum(r.id_bewaren_tot) + ')' : ' en er is geen uitdienstdatum') + '.');
+    const n = await ID.verwijderBestanden(r);
+    await N.bijwerken(r.id, { id_bestanden: [], id_type: null, id_verwijderd_op: new Date().toISOString() });
+    await logActie({ door: g.email, actie: 'verwijder', bron: 'medewerker', veld: 'id-kopie', naam: '', nieuw: r.id, details: n + ' bestand(en) na bewaartermijn' });
+    return { bericht: 'ID-kopie van ' + naam + ' verwijderd (' + n + ' bestand(en)).' };
   }
   if (actie === 'id-bekijken') {
     const b = (r.id_bestanden || []).find(x => x.key === p.key);
