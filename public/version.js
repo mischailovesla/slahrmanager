@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.66.1', datum: '16-12-2026', titel: 'Overzicht: salaris-deadlines in een eigen balk bovenaan', punten: [
+    'De taken <b>Uren / mutaties / uitdienst doorgeven aan Mahdia</b> verdwenen tussen de andere meldingen. Ze staan nu in een opvallende balk <b>Salaris: nu doorgeven aan Mahdia</b> boven de tegels, oranje, en rood zodra de deadline vandaag is of voorbij.',
+    'De balk verdwijnt vanzelf zodra de stap is afgevinkt bij Loonadministratie. In de lijst eronder en in de tegels tellen ze niet meer mee.'
+  ] },
   { nummer: '0.66.0', datum: '16-12-2026', titel: 'Nieuwe medewerker: ID controleren, retour, dag 1 en bewaartermijn', punten: [
     'In het tabblad <b>Nieuwe medewerker</b> kun je de ID-kopie nu <b>controleren</b>: je vult in tot wanneer het document geldig is. Verloopt het vóór de startdatum of is het al verlopen, dan wordt het geweigerd. Verloopt het binnen 3 maanden, dan zie je een waarschuwing.',
     '<b>Retour</b>: klopt de foto niet (onscherp, achterkant mist), dan stuur je hem terug met een reden. De medewerker krijgt een mail (NL of EN), de oude kopie wordt verwijderd en de herinneringen starten opnieuw. De andere stappen blijven bewaard.',

@@ -3908,9 +3908,19 @@
     if (t.afhandelbaar) (t.afhandelOpties || [{ label: 'Afgehandeld (7 dagen verbergen)', dagen: 7 }]).forEach(function (o) { meer.push('<button class="btn bd bsm" data-tk-af="' + esc(t.sleutel) + '" data-tk-dagen="' + (o.dagen || 7) + '" data-tk-opm="' + esc(o.opmerking || '') + '">✓ ' + esc(o.label) + '</button>'); });
     return '<div class="tk ' + t.urgentie + '" title="' + esc((t.bron || '') + (t.stand ? ' · stand ' + t.stand : '')) + '"><span class="tk-dot"></span><div class="tk-t"><strong>' + esc(t.titel) + '</strong><span title="' + esc(t.sub || '') + '">' + esc(t.sub || '') + '</span>' + tkAdvies(t.advies) + '</div><div class="tk-a">' + tkKnop(t.actie, t) + meerMenu(meer) + '</div></div>';
   }
+  function renderLoonbalk(rijen) {
+    var el = g('ov-loonbalk'); if (!el) return;
+    if (!rijen.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
+    var rood = rijen.some(function (t) { return t.urgentie === 'rood'; });
+    el.style.display = '';
+    el.className = 'ov-loonbalk ' + (rood ? 'lb-rood' : 'lb-oranje');
+    el.innerHTML = '<div class="lb-kop"><span class="lb-ic">💶</span><div><div class="lb-titel">Salaris: nu doorgeven aan Mahdia</div><div class="lb-sub">' + (rood ? 'De deadline is vandaag of al verstreken.' : 'Deadline nadert. Zonder deze mutaties klopt de loonrun niet.') + '</div></div></div>' + rijen.sort(tkOpDatum).map(tkRij).join('');
+  }
   function renderTaken() {
     var d = tkData, el = g('tk-lijst'); if (!d || !el) return;
-    var alle = tkZichtbaar();
+    var volledig = tkZichtbaar();
+    var alle = volledig.filter(function (t) { return t.bron !== 'loonronde'; });   // v0.66.1: loonronde-deadlines staan in een eigen balk bovenaan
+    renderLoonbalk(volledig.filter(function (t) { return t.bron === 'loonronde'; }));
     renderTegels(alle); renderKop();
     var lijst = alle.filter(function (t) { return (tkFilter === 'alle' || t.urgentie === tkFilter) && (!tkThemaSel || tkThemaVan(t) === tkThemaSel); });
     document.querySelectorAll('#tk-filter .tb').forEach(function (b) { b.classList.toggle('sel', b.getAttribute('data-tk') === tkFilter); });
