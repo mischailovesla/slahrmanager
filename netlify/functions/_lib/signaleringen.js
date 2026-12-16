@@ -1246,7 +1246,25 @@ async function personeelsnr(droog) {
   return rap;
 }
 
-const CHECKS = { 'personeelsnr': personeelsnr, 'loonronde': loonronde, 'teken-herinneringen': tekenHerinneringen, 'dagoverzicht': dagoverzicht, 'winkelmail': winkelmail, 'mail-bounces': mailBounces, 'jubilea': jubilea, 'datacontrole': datacontrole, 'zomerpiek': zomerpiek, 'sync-formulieren': syncFormulieren, 'loonheffing-herinneringen': loonHerinneringen, 'ontslag-herinneringen': ontslagHerinneringen, 'nieuwe-medewerkers': nieuweMedewerkers, 'aanzegtermijnen': aanzegtermijnen, 'stille-afwezigen': stilleAfwezigen, 'weekend-beschikbaarheid': weekendBeschikbaarheid, 'korting-herinneringen': kortingHerinneringen, 'vakantiepieken': vakantiepieken, 'bewaartermijnen': bewaartermijnen, 'data-hygiene': dataHygiene, 'contractketen': contractketen, 'verzuim': verzuim, 'jeugd': jeugd, 'oproepaanbod': oproepaanbod, 'checkin': checkin, 'maandrapport': maandrapport, 'weekagenda': weekagenda, 'verlengingen': verlengingen, 'exit-survey': exitSurvey, 'salaris': salaris, 'mto': mto, 'lh-model': lhModel };
+// ---- v0.65.0: herinneringen voor de onboarding-wizard (dag 3, 7 en 14 na de uitnodiging) ----
+async function wizardHerinneringen(droog) {
+  const rap = { naam: 'wizard-herinneringen', gevonden: [], verstuurd: [], fouten: [], droog: !!droog || !actief() };
+  const N = require('./nieuwemw'), SS = require('./sheets'), { SHEETS: SH } = require('./config');
+  let rijen = []; try { rijen = await N.synchroniseer(await N.lijst(false)); } catch (e) { rap.fouten.push('lijst: ' + e.message); return rap; }
+  for (const k of N.herinneringKandidaten(rijen, new Date())) {
+    if (!k.nu) continue;
+    const r = k.r, naam = N.naamVan(r), open = N.openStappen(r.voortgang || {});
+    rap.gevonden.push({ naam, email: r.email, herinnering: k.n + 1, open });
+    const m = N.herinneringMail(r, N.wizardLink(r), open);
+    await mailOfDroog(rap, { to: r.email, subject: m.subject, text: m.text, html: m.html, kort: { naam, email: r.email, taal: r.taal } }, async () => {
+      await N.bijwerken(r.id, { laatste_herinnering: new Date().toISOString(), aantal_herinneringen: (r.aantal_herinneringen || 0) + 1 });
+      if (r.loonheffing_rij) { try { const id = SH.loonheffing.id, t = parseInt(await SS.leesCel(id, null, r.loonheffing_rij, 9), 10) || 0; await SS.zetCel(id, null, r.loonheffing_rij, 8, stempel()); await SS.zetCel(id, null, r.loonheffing_rij, 9, String(t + 1)); } catch (e) { console.warn('wizard-herinnering loonrij:', e.message); } }
+    });
+  }
+  return rap;
+}
+
+const CHECKS = { 'wizard-herinneringen': wizardHerinneringen, 'personeelsnr': personeelsnr, 'loonronde': loonronde, 'teken-herinneringen': tekenHerinneringen, 'dagoverzicht': dagoverzicht, 'winkelmail': winkelmail, 'mail-bounces': mailBounces, 'jubilea': jubilea, 'datacontrole': datacontrole, 'zomerpiek': zomerpiek, 'sync-formulieren': syncFormulieren, 'loonheffing-herinneringen': loonHerinneringen, 'ontslag-herinneringen': ontslagHerinneringen, 'nieuwe-medewerkers': nieuweMedewerkers, 'aanzegtermijnen': aanzegtermijnen, 'stille-afwezigen': stilleAfwezigen, 'weekend-beschikbaarheid': weekendBeschikbaarheid, 'korting-herinneringen': kortingHerinneringen, 'vakantiepieken': vakantiepieken, 'bewaartermijnen': bewaartermijnen, 'data-hygiene': dataHygiene, 'contractketen': contractketen, 'verzuim': verzuim, 'jeugd': jeugd, 'oproepaanbod': oproepaanbod, 'checkin': checkin, 'maandrapport': maandrapport, 'weekagenda': weekagenda, 'verlengingen': verlengingen, 'exit-survey': exitSurvey, 'salaris': salaris, 'mto': mto, 'lh-model': lhModel };
 
 // Eén check draaien + loggen in hr_signaleringen (migratie 0004). Faalt nooit hard op het loggen.
 // ---- Automatisch naar salaris (maandag + donderdag) ----
@@ -1416,4 +1434,4 @@ async function draai(naam, droog, bron) {
   return rap;
 }
 
-module.exports = { loonronde, tekenHerinnerKandidaten, tekenHerinnerMail, tekenHerinneringen, ontvangenZonderLoonheffing, INDIENST_HER_SLEUTEL, indienstOntbreektKandidaten, dagoverzichtTest, vindJubilea, controleerData, bepaalZomerpiek, piekSeizoen, piekWeken, jubilea, datacontrole, zomerpiek, CHECKS, draai, actief, vindNieuweMedewerkers, vindAflopendeContracten, aanzegLijst, contractMail, bepaalStilleAfwezigen, syncFormulieren, loonHerinneringen, ontslagHerinneringen, nieuweMedewerkers, aanzegtermijnen, stilleAfwezigen, weekendBeschikbaarheid, kortingHerinneringen, vakantiepieken, bewaartermijnen, dataHygiene, hygieneOverzicht, contractketen, verzuim, jeugd, oproepaanbod, checkin, maandrapport, verlengingen, laadVerlengingen, exitSurvey, vertrekkers, vertrekt, loonDeadline, loonAutoAan, salaris, mto, lhModel };
+module.exports = { wizardHerinneringen, loonronde, tekenHerinnerKandidaten, tekenHerinnerMail, tekenHerinneringen, ontvangenZonderLoonheffing, INDIENST_HER_SLEUTEL, indienstOntbreektKandidaten, dagoverzichtTest, vindJubilea, controleerData, bepaalZomerpiek, piekSeizoen, piekWeken, jubilea, datacontrole, zomerpiek, CHECKS, draai, actief, vindNieuweMedewerkers, vindAflopendeContracten, aanzegLijst, contractMail, bepaalStilleAfwezigen, syncFormulieren, loonHerinneringen, ontslagHerinneringen, nieuweMedewerkers, aanzegtermijnen, stilleAfwezigen, weekendBeschikbaarheid, kortingHerinneringen, vakantiepieken, bewaartermijnen, dataHygiene, hygieneOverzicht, contractketen, verzuim, jeugd, oproepaanbod, checkin, maandrapport, verlengingen, laadVerlengingen, exitSurvey, vertrekkers, vertrekt, loonDeadline, loonAutoAan, salaris, mto, lhModel };

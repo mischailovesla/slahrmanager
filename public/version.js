@@ -2,6 +2,14 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.65.0', datum: '16-12-2026', titel: 'Nieuwe medewerker: één wizard met ID-kopie (voorbereiding op het eigen roosterprogramma)', punten: [
+    'Nieuw tabblad <b>Nieuwe medewerker</b> (Instroom): vul naam, e-mail, winkel en taal in, eventueel meteen het aanbod (functie, startdatum, contractvorm, uren, duur). De medewerker krijgt één mail met een link naar een wizard met drie stappen: persoonsgegevens, kopie ID, loonheffingsverklaring.',
+    '<b>Kopie ID</b>: paspoort of ID-kaart (geen rijbewijs), voor- en achterkant, via de telefooncamera of een bestand. De foto wordt gecontroleerd op formaat en echt bestandstype. De kopie staat in een aparte, afgeschermde opslag, gaat <b>niet</b> mee naar de salarisadministratie en HR opent hem alleen via een korte link die gelogd wordt.',
+    'Per medewerker zie je welke stappen binnen zijn. Zijn alle drie de stappen binnen, dan wordt de status <b>Gegevens binnen</b>. Intrekken kan met reden en verwijdert meteen de ID-kopie.',
+    'Automatische herinnering na 3, 7 en 14 dagen met de stappen die nog open staan (NL of EN). Staat onder Beheer → Signaleringen als <b>Wizard-herinneringen</b>; mailt pas echt als signaleringen aan staan.',
+    'Alles wat er al was blijft ongewijzigd werken: Loonheffingsverklaring, Contracten &amp; starters en Contract op maat. Opruimen van wat overbodig wordt doen we pas na de overstap.',
+    'Voor de beheerder: voer eerst <code>supabase/migrations/0028_medewerkers.sql</code> uit in de Supabase SQL Editor (nieuwe tabel en bucket <code>hr-identiteit</code>).'
+  ] },
   { nummer: '0.64.1', datum: '10-12-2026', titel: 'Weekoverzicht winkels: contract nog niet getekend', punten: [
     'In het weekoverzicht aan de store managers staat onder <b>Wacht op de medewerker</b> nu ook <b>Nieuw contract nog niet getekend</b> voor medewerkers van die winkel wiens verlenging in Shiftbase staat maar nog niet getekend is.',
     'Zo kan de store manager de medewerker op de vloer aanspreken (tekenlink in de mail, ook in de spam kijken). Het staat al als taak op jouw Overzicht.'

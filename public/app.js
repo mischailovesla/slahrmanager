@@ -7,14 +7,14 @@
 
   // ---------- Nav: lifecycle-groepen (zelfde indeling als Layout.gs v1.8) ----------
   var GROEPEN = [
-    { label: 'Instroom', items: [['loonheffing', 'Loonheffingsverklaring'], ['contract', 'Contracten & starters'], ['contractmaatwerk', 'Contract op maat'], ['sbtemplates', 'Shiftbase-templates'], ['checkin', 'Check-in 30/60'], ['eerstedienst', 'Tijd tot eerste dienst']] },
+    { label: 'Instroom', items: [['loonheffing', 'Loonheffingsverklaring'], ['contract', 'Contracten & starters'], ['nieuwemw', 'Nieuwe medewerker'], ['contractmaatwerk', 'Contract op maat'], ['sbtemplates', 'Shiftbase-templates'], ['checkin', 'Check-in 30/60'], ['eerstedienst', 'Tijd tot eerste dienst']] },
     { label: 'In dienst', items: [['loonheffingskorting', 'Loonheffingskorting'], ['oproepaanbod', 'Oproepaanbod'], ['overplaatsing', 'Overplaatsing'], ['vakantie', 'Vakantieplanner'], ['loonadmin', 'Loonadministratie'], ['vastloners', 'Vastloners'], ['fooi', 'Fooiverdeling'], ['declaraties', 'Declaraties'], ['loonstroken', 'Loonstroken'], ['training', 'Training (Academy)'], ['verlenging', 'Contractverlenging'], ['mto', 'Tevredenheid (MTO)']] },
     { label: 'Dossier', items: [['gesprekken', 'Gesprekken'], ['beschikbaarheid', 'Beschikbaarheid'], ['waarschuwing', 'Waarschuwingen'], ['eindtijd', 'Eindtijd & afsluiten'], ['haccp', 'HACCP-naleving'], ['sommatie', 'Sommaties'], ['brief', 'Vrije brieven']] },
     { label: 'Uitstroom', items: [['ontslag', 'Ontslag & aanzegging'], ['verloopanalyse', 'Verloopanalyse'], ['exit', 'Exit-surveys']] },
     { label: 'Beheer', items: [['winkelmail', 'Winkelmail store managers'], ['toegang', 'Toegang & log (AVG)'], ['bewaartermijn', 'Bewaartermijnen (AVG)'], ['archief', 'Archief herstellen'], ['gegevens', 'Gegevens & export']] }
   ];
   // Welke modules in deze stap al "echt" zijn (de rest opent een placeholder)
-  var ECHT = { eerstedienst: 1, sbtemplates: 1, contractmaatwerk: 1, help: 1, winkelmail: 1, overview: 1, dossier: 1, loonheffing: 1, brief: 1, ontslag: 1, sommatie: 1, overplaatsing: 1, signalering: 1, waarschuwing: 1, eindtijd: 1, haccp: 1, beschikbaarheid: 1, loonheffingskorting: 1, contract: 1, vastloners: 1, loonadmin: 1, fooi: 1, declaraties: 1, loonstroken: 1, vakantie: 1, verloopanalyse: 1, toegang: 1, bewaartermijn: 1, archief: 1, gegevens: 1, oproepaanbod: 1, exit: 1, checkin: 1, scorekaart: 1, winkelprestaties: 1, gesprekken: 1, training: 1, verlenging: 1, mto: 1 };
+  var ECHT = { nieuwemw: 1, eerstedienst: 1, sbtemplates: 1, contractmaatwerk: 1, help: 1, winkelmail: 1, overview: 1, dossier: 1, loonheffing: 1, brief: 1, ontslag: 1, sommatie: 1, overplaatsing: 1, signalering: 1, waarschuwing: 1, eindtijd: 1, haccp: 1, beschikbaarheid: 1, loonheffingskorting: 1, contract: 1, vastloners: 1, loonadmin: 1, fooi: 1, declaraties: 1, loonstroken: 1, vakantie: 1, verloopanalyse: 1, toegang: 1, bewaartermijn: 1, archief: 1, gegevens: 1, oproepaanbod: 1, exit: 1, checkin: 1, scorekaart: 1, winkelprestaties: 1, gesprekken: 1, training: 1, verlenging: 1, mto: 1 };
 
   function bouwNav() {
     var nav = g('nav'), spacer = nav.querySelector('.spacer');
@@ -53,6 +53,7 @@
     if (tab === 'eerstedienst' && !window._sdGeladen) { window._sdGeladen = true; setTimeout(function () { laadStartdienst(); }, 50); } // v0.36.1
     if (tab === 'brief' && !vbData) laadBrieven();
     if (tab === 'contractmaatwerk' && !cmData) cmLaad();
+    if (tab === 'nieuwemw' && window.nieuwemwLaad) window.nieuwemwLaad(); // v0.65.0
     if (tab === 'sbtemplates' && !sbtData) sbtLaad();
     if (tab === 'ontslag' && !omData) laadOntslag();
     if (tab === 'winkelmail') wmLaad();
@@ -92,6 +93,7 @@
     if (tab === 'oproepaanbod' && !oprData) laadOproep(false);
   }
   window.swT = swT;
+  window.HR_API = { api: api, toast: toast, esc: esc }; // v0.65.0: voor losse tab-scripts (nieuwemedewerker.js)
   // ---------- Leesvenster voor lange antwoorden (exit-survey, check-in) ----------
   function leesVenster(titel, html) {
     var m = g('lees-modal');
@@ -3864,7 +3866,7 @@
     if (b === 'contractketen') return /^contractketen\|pr/.test(s) ? 'proeftijd' : 'contract';
     if (b === 'verlengingen' || b === 'aanzegtermijnen' || b === 'oproepaanbod') return 'contract';
     if (b === 'verblijf') return 'mensen'; // v0.35.3
-    if (b === 'nieuwe-medewerkers' || b === 'loonheffing-herinneringen' || b === 'korting-herinneringen' || (b === 'checklist' && /^Onboarding/.test(t.titel || ''))) return 'instroom';
+    if (b === 'nieuwe-medewerkers' || b === 'loonheffing-herinneringen' || b === 'wizard-herinneringen' || b === 'korting-herinneringen' || (b === 'checklist' && /^Onboarding/.test(t.titel || ''))) return 'instroom';
     if (b === 'checkin' || b === 'verzuim' || b === 'gesprek' || b === 'mto-actie' || b === 'stille-afwezigen' || b === 'weekend-beschikbaarheid' || b === 'jeugd') return 'mensen';
     if (b === 'ontslag-herinneringen' || b === 'dossier' || b === 'checklist') return 'uitstroom';
     if (b === 'teken-herinneringen') return 'mensen'; // v0.53.2

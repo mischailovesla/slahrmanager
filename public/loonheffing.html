@@ -117,10 +117,12 @@
       + (ex.hint ? '<div class="hint">' + esc(tx(ex.hint)) + '</div>' : '') + '</div>';
   }
   function fg(k, inner) { return '<div class="fg' + (fouten[k] ? ' fout' : '') + '" id="fg-' + k + '">' + inner + '<div class="fm">' + esc(fouten[k] ? foutTekst(k, fouten[k]) : '') + '</div></div>'; }
+  // v0.65.0: komt de medewerker uit de onboarding-wizard (token bevat m), dan een knop terug naar de wizard
+  function wizTerug() { try { var d = JSON.parse(atob(t.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return d && d.m ? '<a class="btn" style="display:block;text-align:center;text-decoration:none" href="/wizard.html?t=' + encodeURIComponent(t) + '">' + (taal === 'en' ? 'Back to your checklist' : 'Terug naar je checklist') + '</a>' : ''; } catch (e) { return ''; } }
   function render() {
     g('voet').innerHTML = tx('voet');
     if (!info) return;
-    if (klaar) { g('card').innerHTML = '<h1>✓ ' + esc(tx(info.modus === 'korting' ? 'titelK' : 'titel')) + '</h1><div class="melding groen">' + esc(tx('klaar')) + '</div><p class="sub">' + esc(tx(w.lhk === 'ja' ? 'klaarJa' : 'klaarNee')) + '</p>'; return; }
+    if (klaar) { g('card').innerHTML = '<h1>✓ ' + esc(tx(info.modus === 'korting' ? 'titelK' : 'titel')) + '</h1><div class="melding groen">' + esc(tx('klaar')) + '</div><p class="sub">' + esc(tx(w.lhk === 'ja' ? 'klaarJa' : 'klaarNee')) + '</p>' + wizTerug(); return; }
     var K = info.modus === 'korting'; // v0.45.0: wijziging loonheffingskorting (bestaande medewerker)
     var h = '<h1>' + esc(tx(K ? 'titelK' : 'titel')) + '</h1><p class="sub">' + esc(tx(K ? 'halloK' : 'hallo').replace('{n}', info.naam.split(' ')[0])) + '</p>'
       + (info.al ? '<div class="melding oranje">' + esc(tx('al').replace('{d}', new Date(info.al.op).toLocaleDateString(taal === 'en' ? 'en-GB' : 'nl-NL'))) + '</div>' : '')

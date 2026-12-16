@@ -1,0 +1,83 @@
+// v0.65.0: tab "Nieuwe medewerker" (Instroom). Praat met /api/nieuwe-medewerker. Gebruikt api/toast/esc uit app.js via window.HR_API.
+(function () {
+  var g = function (id) { return document.getElementById(id); };
+  var A = function () { return window.HR_API; }, esc = function (s) { return A().esc(s); };
+  var data = null, bezig = false;
+  var STATUS = { uitgenodigd: ['Uitgenodigd', 'bo'], gegevens_binnen: ['Gegevens binnen', 'bg'], gecontroleerd: ['Gecontroleerd', 'bg'], contract_verstuurd: ['Contract verstuurd', 'bb'], getekend: ['Getekend', 'bg'], klaar_voor_rooster: ['Klaar voor rooster', 'bg'], actief: ['Actief', 'bg'], uit_dienst: ['Uit dienst', 'bdk'], ingetrokken: ['Ingetrokken', 'bdk'] };
+  var kort = function (iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+  function melding(cls, tekst) { g('nm-melding').innerHTML = tekst ? '<div class="alert ' + cls + '" style="margin:0;font-size:.84rem">' + esc(tekst) + '</div>' : ''; }
+  function vulOpties(id, rijen, leeg) { g(id).innerHTML = (leeg ? '<option value="">' + esc(leeg) + '</option>' : '') + rijen.map(function (r) { return '<option value="' + esc(r.code) + '">' + esc(r.label || r.naam) + '</option>'; }).join(''); }
+  function formulier() {
+    return { voornaam: g('nm-voornaam').value, tussenvoegsel: g('nm-tussen').value, achternaam: g('nm-achternaam').value, email: g('nm-email').value, winkel: g('nm-winkel').value, taal: g('nm-taal').value,
+      aanbod: { functie: g('nm-functie').value, startdatum: g('nm-start').value, vorm: g('nm-vorm').value, uren: g('nm-uren').value, duur: g('nm-duur').value, einddatum: g('nm-eind').value } };
+  }
+  function leegForm() { ['nm-voornaam', 'nm-tussen', 'nm-achternaam', 'nm-email', 'nm-start', 'nm-uren', 'nm-eind'].forEach(function (i) { g(i).value = ''; }); g('nm-functie').value = ''; g('nm-vorm').value = ''; g('nm-duur').value = 'bepaald'; urenAan(); }
+  function urenAan() { var v = g('nm-vorm').value; g('nm-uren').disabled = v === 'oproep'; if (v === 'oproep') g('nm-uren').value = ''; g('nm-eind').disabled = g('nm-duur').value === 'onbepaald'; if (g('nm-eind').disabled) g('nm-eind').value = ''; }
+  function stap(ok, label) { return '<span class="badge ' + (ok ? 'bg' : 'boat') + '" title="' + esc(label) + '">' + (ok ? '✓ ' : '· ') + esc(label) + '</span> '; }
+  function rij(m) {
+    var st = STATUS[m.status] || [m.status, 'boat'], v = m.voortgang || {}, a = m.aanbod || {}, f = (data.functies.filter(function (x) { return x.code === a.functie; })[0] || {}).label || '';
+    var info = [f, a.startdatum ? 'start ' + kort(a.startdatum) : '', a.vorm === 'oproep' ? 'oproep' : a.uren ? a.uren + ' u/wk' : ''].filter(Boolean).join(' · ');
+    var acties = '';
+    if (m.status === 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="herinneren" data-id="' + esc(m.id) + '" type="button">Herinnering</button> ';
+    if (m.id_bestanden && m.id_bestanden.length) m.id_bestanden.forEach(function (b, i) { acties += '<button class="btn bd bsm" data-nm="id" data-id="' + esc(m.id) + '" data-key="' + esc(b.key) + '" type="button">ID ' + (i + 1) + '</button> '; });
+    if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="intrekken" data-id="' + esc(m.id) + '" type="button">Intrekken</button>';
+    return '<tr><td><strong>' + esc(m.naam) + '</strong><br><span style="color:#888;font-size:.76rem">' + esc(m.email) + ' · ' + esc(m.winkel) + ' · ' + esc(m.taal) + (info ? '<br>' + esc(info) : '') + '</span></td>'
+      + '<td><span class="badge ' + st[1] + '">' + esc(st[0]) + '</span><br><span style="color:#888;font-size:.74rem">' + (m.uitgenodigd_op ? 'uitgenodigd ' + kort(m.uitgenodigd_op) : '') + (m.aantal_herinneringen ? ' · ' + m.aantal_herinneringen + '× herinnerd' : '') + '</span></td>'
+      + '<td>' + stap(v.gegevens, 'Gegevens') + stap(v.id, 'ID') + stap(v.loon, 'Loonheffing') + '</td><td style="white-space:nowrap">' + acties + '</td></tr>';
+  }
+  function tekenLijst() {
+    var rijen = data.medewerkers;
+    g('nm-count').textContent = rijen.length;
+    g('nm-lijst').innerHTML = rijen.length ? '<table><thead><tr><th>Medewerker</th><th>Status</th><th>Stappen</th><th></th></tr></thead><tbody>' + rijen.map(rij).join('') + '</tbody></table>' : '<p style="color:#888;font-size:.85rem">Nog geen nieuwe medewerkers via de wizard aangemaakt.</p>';
+  }
+  async function laad() {
+    var r = await A().api('/api/nieuwe-medewerker');
+    if (!r.success) { g('nm-lijst').innerHTML = '<div class="alert rood" style="font-size:.84rem">' + esc(r.bericht || 'Laden mislukt') + (/0028|relation|does not exist/i.test(r.bericht || '') ? '<br>Heb je de migratie <code>0028_medewerkers.sql</code> in Supabase uitgevoerd?' : '') + '</div>'; return; }
+    var eerst = !data; data = r;
+    if (eerst) {
+      vulOpties('nm-winkel', r.winkels.map(function (w) { return { code: w.code, label: w.naam }; }), 'Kies winkel…');
+      vulOpties('nm-functie', r.functies, 'Later bepalen');
+      vulOpties('nm-vorm', r.vormen, 'Later bepalen');
+      vulOpties('nm-duur', r.duren); urenAan();
+    }
+    tekenLijst();
+  }
+  async function aanmaken(preview) {
+    if (bezig) return; bezig = true; melding('', '');
+    var b = Object.assign({ actie: 'aanmaken', preview: !!preview }, formulier());
+    var r = await A().api('/api/nieuwe-medewerker', b);
+    bezig = false;
+    if (!r.success) { melding('rood', r.bericht || 'Mislukt'); return; }
+    if (preview) {
+      var w = window.open('', '_blank'); if (w) { w.document.write('<title>' + esc(r.subject) + '</title><div style="font:13px Arial;padding:10px;background:#eee">Onderwerp: <strong>' + esc(r.subject) + '</strong> · voorbeeld, niets verstuurd</div>' + r.html); w.document.close(); }
+      return;
+    }
+    melding(r.mailFout ? 'oranje' : 'groen', r.bericht); A().toast(r.bericht, r.mailFout ? 'err' : 'ok');
+    if (!r.mailFout) leegForm();
+    await laad();
+  }
+  async function actie(a, id, extra) {
+    var r = await A().api('/api/nieuwe-medewerker', Object.assign({ actie: a, id: id }, extra || {}));
+    if (!r.success) { A().toast(r.bericht || 'Mislukt', 'err'); return null; }
+    return r;
+  }
+  function koppel() {
+    g('nm-aanmaken').onclick = function () { aanmaken(false); };
+    g('nm-preview').onclick = function () { aanmaken(true); };
+    g('nm-ververs').onclick = laad;
+    g('nm-vorm').onchange = urenAan; g('nm-duur').onchange = urenAan;
+    g('nm-lijst').onclick = async function (e) {
+      var k = e.target.closest('button[data-nm]'); if (!k) return;
+      var id = k.getAttribute('data-id'), soort = k.getAttribute('data-nm'), m = data.medewerkers.filter(function (x) { return x.id === id; })[0];
+      if (soort === 'herinneren') { k.disabled = true; var r = await actie('herinneren', id); if (r) { A().toast(r.bericht, 'ok'); await laad(); } else k.disabled = false; }
+      if (soort === 'id') { var u = await actie('id-bekijken', id, { key: k.getAttribute('data-key') }); if (u) window.open(u.url, '_blank', 'noopener'); }
+      if (soort === 'intrekken') {
+        var reden = prompt('Waarom trek je de uitnodiging van ' + (m ? m.naam : '') + ' in? (verplicht)\nEen eventuele ID-kopie wordt direct verwijderd.');
+        if (!reden || !reden.trim()) return;
+        var r2 = await actie('intrekken', id, { reden: reden.trim() }); if (r2) { A().toast(r2.bericht, 'ok'); await laad(); }
+      }
+    };
+  }
+  var gekoppeld = false;
+  window.nieuwemwLaad = function () { if (!gekoppeld && g('nm-aanmaken')) { gekoppeld = true; koppel(); } laad(); };
+})();
