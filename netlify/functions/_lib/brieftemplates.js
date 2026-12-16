@@ -12,7 +12,11 @@ const path = require('path');
 // Handtekening (i.o. = in opdracht) voor de ontslagbevestiging; PNG met transparante achtergrond.
 // Ontbreekt het bestand, dan blijft alleen de stippellijn staan.
 function handtekening() {
-  try { return fs.readFileSync(path.join(__dirname, 'assets', 'handtekening_io_jop.png')); } catch (e) { return null; }
+  // v0.67.3: na bundelen (esbuild) is __dirname de map van de function, niet _lib: daarom meerdere plekken proberen (zoals shiftbasetemplates)
+  const bestand = 'handtekening_io_jop.png';
+  const mappen = [path.join(__dirname, 'assets'), path.join(__dirname, '_lib', 'assets'), path.join(process.env.LAMBDA_TASK_ROOT || '/var/task', 'netlify', 'functions', '_lib', 'assets'), path.join(process.cwd(), 'netlify', 'functions', '_lib', 'assets')];
+  for (const m of mappen) { try { return fs.readFileSync(path.join(m, bestand)); } catch (e) { /* volgende plek */ } }
+  return null;
 }
 
 const ONTSLAG = `**BEVESTIGING OPZEGGING DIENSTVERBAND {{BV}}**

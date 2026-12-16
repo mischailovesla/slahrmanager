@@ -94,4 +94,9 @@ f = NC.formulier(rec({ functie: 'JUNIOR_SM', startdatum: '2027-01-04', vorm: 'va
 assert.strictEqual(f.p.maanden, '7'); assert.strictEqual(f.einddatum, '2027-08-03'); assert.strictEqual(f.proeftijd, 0);
 // ontbrekende input geeft uitleg, geen crash
 assert.ok(NC.formulier(rec({}), gv, {}).fouten.length >= 3); assert.ok(NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-04', vorm: 'oproep' }), null, {}).fouten.some(x => /indienstformulier/.test(x)));
+// v0.67.1: einddatum standaard 7 maanden (dag ervoor); onbepaald houdt geen einddatum
+v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SLA_MAKER', startdatum: '2026-12-21', vorm: 'oproep', duur: 'bepaald' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '2027-07-20');
+v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SLA_MAKER', startdatum: '2027-01-31', vorm: 'oproep', duur: 'bepaald' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '2027-08-30');
+v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SM', startdatum: '2026-12-21', vorm: 'vaste_uren', uren: '38', duur: 'onbepaald' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '');
+v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SLA_MAKER', startdatum: '2026-12-21', vorm: 'oproep', duur: 'bepaald', einddatum: '2027-03-31' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '2027-03-31');
 console.log('nieuwemw tests OK');

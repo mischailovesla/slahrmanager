@@ -30,6 +30,12 @@ function datumOk(s) { // jjjj-mm-dd of dd-mm-jjjj → Date (12:00 lokaal) of nul
   if (m) { j = +m[1]; mn = +m[2]; d = +m[3]; } else { m = String(s || '').trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/); if (!m) return null; j = +m[3]; mn = +m[2]; d = +m[1]; }
   const dt = new Date(j, mn - 1, d, 12); return dt.getFullYear() === j && dt.getMonth() === mn - 1 && dt.getDate() === d ? dt : null;
 }
+// Standaard looptijd eerste contract: 7 maanden, einddatum = dag vóór dezelfde dag 7 maanden later (zoals contractmaatwerk.eindVan)
+const STANDAARD_MAANDEN = (C.KETEN_LOOPTIJDEN_MAANDEN || [7])[0];
+function eindStandaard(start) {
+  const x = new Date(start.getFullYear(), start.getMonth() + STANDAARD_MAANDEN, 1), laatste = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  x.setDate(Math.min(start.getDate(), laatste)); return new Date(x.getFullYear(), x.getMonth(), x.getDate() - 1, 12);
+}
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const nlDatum = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
 
@@ -61,6 +67,7 @@ function valideer(inv, nu) {
     if (ao.vorm === 'oproep') ao.uren = '0';
     else if (ao.vorm === 'vaste_uren') { const u = Number(ao.uren); if (ao.uren === '') f['aanbod.uren'] = 'leeg'; else if (!isFinite(u) || u <= 0 || u > 48) f['aanbod.uren'] = 'uren'; else ao.uren = String(u); }
     if (ao.duur === 'onbepaald') ao.einddatum = '';
+    else if (!ao.einddatum && st) ao.einddatum = iso(eindStandaard(st));   // v0.67.1: eerste contract bij SLA = altijd 7 maanden
     else if (ao.einddatum) { const e = datumOk(ao.einddatum); if (!e) f['aanbod.einddatum'] = 'ongeldig'; else if (st && e <= st) f['aanbod.einddatum'] = 'voor-start'; else ao.einddatum = iso(e); }
     s.aanbod = ao;
   }
@@ -225,4 +232,4 @@ const aanbodVoorinvullen = r => {
   return uit;
 };
 
-module.exports = { retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };
+module.exports = { eindStandaard, STANDAARD_MAANDEN, retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };

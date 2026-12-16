@@ -2,6 +2,19 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.3', datum: '16-12-2026', titel: 'Contract: handtekening werkt weer, Nieuwe medewerker beter leesbaar', punten: [
+    'Bij het maken van een contract kwam de melding <b>Geen handtekening beschikbaar</b>. De handtekening i.o. Jop werd na het bundelen niet gevonden. Dat is opgelost en geldt ook voor <b>Contract op maat</b> en de <b>uitdienstbrieven</b>, waar de handtekening mogelijk ook ontbrak.',
+    'Het tabblad <b>Nieuwe medewerker</b> heeft een breder formulier met de lijst ernaast (onder elkaar op een smal scherm), zodat de velden niet meer worden afgekapt.'
+  ] },
+  { nummer: '0.67.2', datum: '16-12-2026', titel: 'Wizard: winkel, functie, start en uren niet nog eens vragen', punten: [
+    'Komt een medewerker uit de wizard, dan toont het indienstformulier <b>winkel, functie, startdatum en uren</b> alleen nog (&quot;door HR vastgelegd&quot;) in plaats van ze opnieuw te laten invullen. Alleen wat HR in het aanbod heeft ingevuld wordt vastgezet; de rest blijft invulbaar. Naam en e-mail staan al ingevuld.',
+    'De medewerker kan die vastgelegde gegevens ook niet meer wijzigen: de server neemt ze over uit het aanbod.',
+    'De functie stond standaard op <b>SLA worker</b>; dat is nu <b>Sla maker</b>, ook voor medewerkers die niet via de wizard komen.'
+  ] },
+  { nummer: '0.67.1', datum: '16-12-2026', titel: 'Nieuwe medewerker: einddatum standaard 7 maanden', punten: [
+    'Bij bepaalde tijd vult het aanbod de <b>einddatum automatisch in: 7 maanden na de startdatum</b> (de dag ervoor, dus start 21-12-2026 geeft einde 20-07-2027). Je kunt hem nog aanpassen. Bij onbepaalde tijd blijft hij leeg.',
+    'De velden voor uren zijn nu even groot als de andere velden.'
+  ] },
   { nummer: '0.67.0', datum: '16-12-2026', titel: 'Nieuwe medewerker: contract maken, testen naar jezelf', punten: [
     'Bij elke nieuwe medewerker staat nu een knop <b>Contract</b>. Het contract wordt gemaakt uit het aanbod en de gegevens die de medewerker in de wizard invulde (adres, geboortedatum). Tekst en huisregels zijn dezelfde als bij Contract op maat.',
     '<b>Loon</b>: bij een Sla maker wordt het uurloon uit de CAO Horeca-tabel gehaald op leeftijd (21+ is 100%); je kunt het overschrijven. Store Manager en Junior Store Manager: jij vult het eigen bruto maandsalaris (fulltime) in. De proeftijd volgt de wet (geen bij 6 maanden of korter, 1 maand tot 2 jaar), ook overschrijfbaar.',

@@ -8,6 +8,11 @@ const { json, body, logActie } = require('./_lib/auth');
 const U = require('./_lib/uploads');
 const I = require('./_lib/indienst');
 
+// v0.67.2: het wizard-record bij dit token (alleen als het token een medewerker-id m heeft en de naam klopt)
+async function wizardRecord(tok) {
+  if (!tok || !tok.m) return null;
+  try { const N = require('./_lib/nieuwemw'), r = await N.laad(String(tok.m)); return r && !['ingetrokken', 'uit_dienst'].includes(r.status) ? r : null; } catch (e) { return null; }
+}
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, body: '' };
   if (event.httpMethod !== 'POST') return json(405, { success: false, bericht: 'Gebruik POST' });
@@ -21,9 +26,12 @@ exports.handler = async (event) => {
       // v0.38.3: alleen bij een retour vooraf invullen, en nooit als het vorige formulier op een andere naam staat (AVG)
       try { vorig = retour ? await I.gegevensVan(tok.n, '') : null; } catch (e) { vorig = null; }
       if (vorig && !require('./_lib/util').naamPast([vorig.voornaam, vorig.tussenvoegsel, vorig.achternaam].filter(Boolean).join(' '), tok.n)) vorig = null;
-      const pre = await I.voorinvullen(tok.n);
+      let pre = await I.voorinvullen(tok.n), vergrendeld = [];
+      // v0.67.2: komt de medewerker uit de wizard (token met m), dan weten we winkel, functie, start en uren al: niet nog eens vragen
+      const wz = await wizardRecord(tok);
+      if (wz) { const N = require('./_lib/nieuwemw'), a = N.aanbodVoorinvullen(wz); pre = Object.assign(pre, a, { voornaam: wz.voornaam, tussenvoegsel: wz.tussenvoegsel, achternaam: wz.achternaam, email: wz.email }); vergrendeld = Object.keys(a); }
       if (vorig) for (const [k] of I.VELDEN.concat([['straat'], ['huisnummer'], ['toevoeging'], ['nationaliteitAnders']])) if (vorig[k] && !['bsn', 'iban'].includes(k)) pre[k] = /^\d{2}-\d{2}-\d{4}$/.test(vorig[k]) && ['geboortedatum', 'datumIndienst'].includes(k) ? vorig[k].split('-').reverse().join('-') : vorig[k];
-      return json(200, { success: true, naam: tok.n, winkels: I.WINKELS.map(w => ({ code: w.code, naam: w.naam })), nationaliteiten: I.NAT.NATIONALITEITEN.map(n => ({ code: n.code, nl: n.nl, en: n.en, euer: n.euer })), voorinvullen: pre, retour, vorigVerblijf: !!(await I.vorigVerblijf(tok.n).catch(() => null)) });
+      return json(200, { success: true, naam: tok.n, winkels: I.WINKELS.map(w => ({ code: w.code, naam: w.naam })), nationaliteiten: I.NAT.NATIONALITEITEN.map(n => ({ code: n.code, nl: n.nl, en: n.en, euer: n.euer })), voorinvullen: pre, vergrendeld, retour, vorigVerblijf: !!(await I.vorigVerblijf(tok.n).catch(() => null)) });
     }
     // v0.35.2: adres opzoeken bij postcode + huisnummer (PDOK) voor het automatisch invullen van straat en woonplaats
     if (p.stap === 'adres') { const a = await I.zoekAdres(p.postcode, p.huisnummer); return json(200, { success: true, adres: a || null, bereikbaar: a !== undefined }); }
@@ -32,6 +40,8 @@ exports.handler = async (event) => {
     // v0.35.3: foto van het verblijfsdocument (alleen voor nationaliteiten buiten EU/EER)
     if (p.stap === 'upload-start') return json(200, Object.assign({ success: true }, await I.startUploadVerblijf(tok, p.key, { naam: p.naam, mime: p.mime, bytes: p.bytes })));
     if (p.stap === 'verstuur') {
+      const wz = await wizardRecord(tok);
+      if (wz) { const a = require('./_lib/nieuwemw').aanbodVoorinvullen(wz); p.gegevens = Object.assign({}, p.gegevens, a); }   // wat HR heeft vastgelegd kan de medewerker niet wijzigen
       const v = I.valideer(p.gegevens);
       if (v.ok) Object.assign(v.fouten, await I.controleerAdres(v.schoon));
       const sugg = v.fouten._suggestie; delete v.fouten._suggestie;

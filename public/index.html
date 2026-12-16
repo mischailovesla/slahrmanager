@@ -262,7 +262,7 @@
     <div class="sec">
       <div class="sh"><div class="st">👋 Nieuwe medewerker <span class="pill" id="nm-count">-</span></div><div class="hr2"><button class="btn bd bsm" id="nm-ververs" type="button">↻ Verversen</button></div></div>
       <div class="alert grijs" style="margin:0 0 14px;font-size:.82rem"><strong>Eén mail, drie stappen.</strong> De medewerker krijgt een link naar een wizard: 1 persoonsgegevens, 2 kopie ID (paspoort of ID-kaart, geen rijbewijs), 3 loonheffingsverklaring. De ID-kopie blijft alleen in onze eigen beveiligde opslag en gaat <strong>niet</strong> naar de salarisadministratie. Functie, startdatum en uren bepaalt HR (hieronder, optioneel). De losse opties (Loonheffingsverklaring, Contracten &amp; starters, Contract op maat) werken ongewijzigd.</div>
-      <div class="cm-grid">
+      <div class="cm-grid nm-grid">
         <div>
           <div class="cm-kop">1. Medewerker</div>
           <div class="fr"><div class="fg"><label>Voornaam</label><input type="text" id="nm-voornaam" autocomplete="off"></div>
@@ -277,7 +277,7 @@
           <div class="fr"><div class="fg"><label>Contractvorm</label><select id="nm-vorm"></select></div>
             <div class="fg"><label>Uren per week <span style="color:#888;font-weight:400">(bij vaste uren)</span></label><input type="number" id="nm-uren" min="1" max="48" step="0.5"></div></div>
           <div class="fr"><div class="fg"><label>Duur</label><select id="nm-duur"></select></div>
-            <div class="fg"><label>Einddatum <span style="color:#888;font-weight:400">(bij bepaalde tijd, optioneel)</span></label><input type="date" id="nm-eind"></div></div>
+            <div class="fg"><label>Einddatum <span style="color:#888;font-weight:400">(standaard 7 maanden na start)</span></label><input type="date" id="nm-eind"></div></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="btn bd" id="nm-preview" type="button">👁 Voorbeeld van de mail</button><button class="btn bp" id="nm-aanmaken" type="button">✉️ Aanmaken en uitnodigen</button></div>
           <div id="nm-melding" style="margin-top:12px"></div>
         </div>

@@ -12,6 +12,14 @@
       aanbod: { functie: g('nm-functie').value, startdatum: g('nm-start').value, vorm: g('nm-vorm').value, uren: g('nm-uren').value, duur: g('nm-duur').value, einddatum: g('nm-eind').value } };
   }
   function leegForm() { ['nm-voornaam', 'nm-tussen', 'nm-achternaam', 'nm-email', 'nm-start', 'nm-uren', 'nm-eind'].forEach(function (i) { g(i).value = ''; }); g('nm-functie').value = ''; g('nm-vorm').value = ''; g('nm-duur').value = 'bepaald'; urenAan(); }
+  // v0.67.1: einddatum = 7 maanden na de start (dag ervoor), alleen bij bepaalde tijd; blijft aanpasbaar
+  function eindVan(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return '';
+    var y = +m[1], mo = +m[2] - 1 + 7, d = +m[3], x = new Date(y, mo, 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+    var e = new Date(x.getFullYear(), x.getMonth(), Math.min(d, last) - 1, 12);
+    return e.getFullYear() + '-' + ('0' + (e.getMonth() + 1)).slice(-2) + '-' + ('0' + e.getDate()).slice(-2);
+  }
+  function autoEind(startId, duurId, eindId) { var st = g(startId).value; if (st && g(duurId).value !== 'onbepaald') g(eindId).value = eindVan(st); }
   function urenAan() { var v = g('nm-vorm').value; g('nm-uren').disabled = v === 'oproep'; if (v === 'oproep') g('nm-uren').value = ''; g('nm-eind').disabled = g('nm-duur').value === 'onbepaald'; if (g('nm-eind').disabled) g('nm-eind').value = ''; }
   function stap(ok, label) { return '<span class="badge ' + (ok ? 'bg' : 'boat') + '" title="' + esc(label) + '">' + (ok ? '✓ ' : '· ') + esc(label) + '</span> '; }
   function vlaggen(m) {
@@ -82,7 +90,9 @@
     g('nm-preview').onclick = function () { aanmaken(true); };
     g('nm-ververs').onclick = laad;
     g('nm-contract').onclick = function (e) { var k = e.target.closest('button[data-nmc]'); if (k) contractActie(k.getAttribute('data-nmc')); };
-    g('nm-vorm').onchange = urenAan; g('nm-duur').onchange = urenAan;
+    g('nm-vorm').onchange = urenAan; g('nm-duur').onchange = function () { urenAan(); autoEind('nm-start', 'nm-duur', 'nm-eind'); };
+    g('nm-start').onchange = function () { autoEind('nm-start', 'nm-duur', 'nm-eind'); };
+    g('nm-contract').onchange = function (e) { if (e.target.id === 'nma-start' || e.target.id === 'nma-duur') autoEind('nma-start', 'nma-duur', 'nma-eind'); };
     g('nm-lijst').onclick = async function (e) {
       var k = e.target.closest('button[data-nm]'); if (!k) return;
       var id = k.getAttribute('data-id'), soort = k.getAttribute('data-nm'), m = data.medewerkers.filter(function (x) { return x.id === id; })[0];
@@ -127,7 +137,7 @@
     var aanbodHtml = '<details' + (ontbreekt ? ' open' : '') + ' style="margin:0 0 12px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700">Aanbod aanpassen (functie, start, uren)</summary><div style="padding-top:8px">'
       + '<div class="fr"><div class="fg"><label>Functie</label><select id="nma-functie"><option value="">Kies…</option>' + opt(data.functies, a.functie) + '</select></div><div class="fg"><label>Startdatum</label><input type="date" id="nma-start" value="' + esc(a.startdatum || '') + '"></div></div>'
       + '<div class="fr"><div class="fg"><label>Contractvorm</label><select id="nma-vorm"><option value="">Kies…</option>' + opt(data.vormen, a.vorm) + '</select></div><div class="fg"><label>Uren per week</label><input type="number" id="nma-uren" min="1" max="48" step="0.5" value="' + esc(a.vorm === 'oproep' ? '' : a.uren || '') + '"></div></div>'
-      + '<div class="fr"><div class="fg"><label>Duur</label><select id="nma-duur">' + opt(data.duren, a.duur || 'bepaald') + '</select></div><div class="fg"><label>Einddatum <span style="color:#888;font-weight:400">(optioneel)</span></label><input type="date" id="nma-eind" value="' + esc(a.einddatum || '') + '"></div></div>'
+      + '<div class="fr"><div class="fg"><label>Duur</label><select id="nma-duur">' + opt(data.duren, a.duur || 'bepaald') + '</select></div><div class="fg"><label>Einddatum <span style="color:#888;font-weight:400">(standaard 7 maanden)</span></label><input type="date" id="nma-eind" value="' + esc(a.einddatum || '') + '"></div></div>'
       + '<button class="btn bd bsm" data-nmc="aanbod" type="button">Aanbod opslaan</button></div></details>';
     g('nm-contract').innerHTML = '<div class="cm-kop">Contract voor ' + esc(m.naam) + '</div><div class="alert grijs" style="margin:0 0 10px;font-size:.82rem">' + esc(f) + (a.startdatum ? ' · start ' + kort(a.startdatum) : '') + (a.vorm === 'oproep' ? ' · oproep' : a.uren ? ' · ' + a.uren + ' u/wk' : '') + '. Adres en geboortedatum komen uit stap 1 van de wizard.'
       + (ontbreekt ? '<br><strong>Vul eerst functie, startdatum en contractvorm in het aanbod in (de medewerker zelf kan dat niet).</strong>' : '') + '</div>' + aanbodHtml

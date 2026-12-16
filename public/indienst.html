@@ -69,7 +69,7 @@
       kiesFoto: 'Kies een foto of maak er een', fotoHint: 'Zorg dat alles goed leesbaar is (geen schittering).', vorigDoc: 'We hebben je document al. Upload alleen een nieuwe foto als HR daarom vraagt.', uploaden: 'Foto uploaden…',
       bevestig: 'Dit klopt toch (bijv. omdat ik een roepnaam gebruik)', bevestigW: 'Ja, dit klopt', bedoel: 'Bedoel je {e}?', suggestie: 'Bij deze postcode hoort de woonplaats {w}.', zetSugg: 'Gebruik {w}',
       mobiel: 'Mobiel nummer', email: 'E-mailadres', nationaliteit: 'Nationaliteit', bsn: 'BSN (burgerservicenummer)', bsnHint: 'Staat op je paspoort, ID-kaart of rijbewijs.',
-      geboortedatum: 'Geboortedatum', datumIndienst: 'Datum in dienst', uren: 'Aantal uren per week', urenHint: 'Zoals afgesproken met je Store Manager. 0 = oproepcontract.', urenSla: 'Als Sla maker heb je een 0-urencontract (oproepcontract). Hoeveel je werkt, spreek je af met je Store Manager via het rooster.',
+      geboortedatum: 'Geboortedatum', datumIndienst: 'Datum in dienst', uren: 'Aantal uren per week', urenHint: 'Zoals afgesproken met je Store Manager. 0 = oproepcontract.', vastgelegd: 'door HR vastgelegd', urenSla: 'Als Sla maker heb je een 0-urencontract (oproepcontract). Hoeveel je werkt, spreek je af met je Store Manager via het rooster.',
       functie: 'Functie', iban: 'IBAN-nummer', ibanHint: 'Je eigen bankrekening, bijv. NL00 BANK 0123 4567 89.', opmerkingen: 'Eventuele opmerkingen', opt: 'optioneel',
       akkoord: 'Ik verklaar dat deze gegevens kloppen.', akkoordNodig: 'Vink aan dat de gegevens kloppen.', verstuur: 'Verstuur formulier', bezig: 'Bezig met versturen…',
       klaar: 'Bedankt! Je indiensttredingsformulier is ontvangen.', stap2: 'Nog één stap: vul je loonheffingsverklaring in en onderteken hem online. Dat kost je 2 minuten; je gegevens staan al klaar.', stap2b: 'Naar de loonheffingsverklaring →', fout: 'Er ging iets mis: ', controleer: 'Controleer de rood gemarkeerde velden.',
@@ -98,7 +98,7 @@
       kiesFoto: 'Choose a photo or take one', fotoHint: 'Make sure everything is readable (no glare).', vorigDoc: 'We already have your document. Only upload a new photo if HR asks you to.', uploaden: 'Uploading photo…',
       bevestig: 'This is correct (e.g. because I use a nickname)', bevestigW: 'Yes, this is correct', bedoel: 'Did you mean {e}?', suggestie: 'This postal code belongs to {w}.', zetSugg: 'Use {w}',
       mobiel: 'Mobile number', email: 'E-mail address', nationaliteit: 'Nationality', bsn: 'BSN (Dutch citizen service number)', bsnHint: 'Shown on your passport, ID card or driving licence.',
-      geboortedatum: 'Date of birth', datumIndienst: 'Start date', uren: 'Hours per week', urenHint: 'As agreed with your Store Manager. 0 = on-call contract.', urenSla: 'As a Sla maker you have a 0-hour (on-call) contract. How much you work is arranged with your Store Manager through the schedule.',
+      geboortedatum: 'Date of birth', datumIndienst: 'Start date', uren: 'Hours per week', urenHint: 'As agreed with your Store Manager. 0 = on-call contract.', vastgelegd: 'set by HR', urenSla: 'As a Sla maker you have a 0-hour (on-call) contract. How much you work is arranged with your Store Manager through the schedule.',
       functie: 'Job title', iban: 'IBAN', ibanHint: 'Your own bank account, e.g. NL00 BANK 0123 4567 89.', opmerkingen: 'Comments', opt: 'optional',
       akkoord: 'I confirm that these details are correct.', akkoordNodig: 'Please confirm that the details are correct.', verstuur: 'Send form', bezig: 'Sending…',
       klaar: 'Thank you! We have received your employment registration form.', stap2: 'One more step: fill in and sign your payroll tax statement online. It takes 2 minutes; your details are already filled in.', stap2b: 'Go to the payroll tax statement →', fout: 'Something went wrong: ', controleer: 'Please check the fields marked in red.',
@@ -165,7 +165,13 @@
   }
   function foutTekst(k, code) { return code === 'ongeldig' && TX[taal].Fx[k] ? TX[taal].Fx[k] : TX[taal].F[code] || TX[taal].F.ongeldig; }
   function veld(k, type, extra) {
-    extra = extra || {}; var opt = VERPLICHT.indexOf(k) < 0 && k !== 'nationaliteitAnders' && k !== 'toevoeging' && !/^verblijf/.test(k), v = waarden[k] == null ? '' : waarden[k], inp;
+    extra = extra || {};
+    // v0.67.2: door HR vastgelegd (wizard): alleen tonen, niet laten invullen
+    if (info && (info.vergrendeld || []).indexOf(k) > -1 && waarden[k] != null && waarden[k] !== '') {
+      var w = waarden[k], tonen = k === 'vestiging' ? ((info.winkels.filter(function (x) { return x.code === w; })[0] || {}).naam || w) : k === 'datumIndienst' ? String(w).split('-').reverse().join('-') : w;
+      return '<div class="fg" id="fg-' + k + '"><label class="kop">' + esc(tx(k)) + '</label><div style="padding:10px 14px;background:#f8f3f0;border-radius:8px;color:#333d3a">' + esc(tonen) + (k === 'uren' && String(w) === '0' ? '' : '') + ' <span style="color:#888078;font-size:.8rem">· ' + esc(tx('vastgelegd')) + '</span></div></div>';
+    }
+    var opt = VERPLICHT.indexOf(k) < 0 && k !== 'nationaliteitAnders' && k !== 'toevoeging' && !/^verblijf/.test(k), v = waarden[k] == null ? '' : waarden[k], inp;
     if (type === 'select') inp = '<select data-k="' + k + '"><option value="">' + esc(extra.leeg) + '</option>' + extra.opties.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(v) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
     else if (type === 'textarea') inp = '<textarea data-k="' + k + '" rows="3">' + esc(v) + '</textarea>';
     else inp = '<input data-k="' + k + '" type="' + type + '" value="' + esc(v) + '"' + (extra.attr || '') + '>';
@@ -291,7 +297,7 @@
     document.querySelectorAll('[data-taal]').forEach(function (x) { x.classList.toggle('sel', x.getAttribute('data-taal') === taal); });
     try {
       var r = await post({}); if (!r.success) throw new Error(r.bericht);
-      info = r; waarden = Object.assign({ functie: 'SLA worker' }, r.voorinvullen || {});
+      info = r; waarden = Object.assign({ functie: 'Sla maker' }, r.voorinvullen || {});
       if (r.retour && (r.retour.velden || []).indexOf('vestiging') > -1) waarden.vestiging = ''; // bewust opnieuw laten kiezen
       render();
     } catch (e) { render(); g('card').innerHTML = '<div class="melding rood">' + esc(tx('ongeldigLink')) + '</div>'; }
