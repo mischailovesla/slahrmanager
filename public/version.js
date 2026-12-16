@@ -2,6 +2,14 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.0', datum: '16-12-2026', titel: 'Nieuwe medewerker: contract maken, testen naar jezelf', punten: [
+    'Bij elke nieuwe medewerker staat nu een knop <b>Contract</b>. Het contract wordt gemaakt uit het aanbod en de gegevens die de medewerker in de wizard invulde (adres, geboortedatum). Tekst en huisregels zijn dezelfde als bij Contract op maat.',
+    '<b>Loon</b>: bij een Sla maker wordt het uurloon uit de CAO Horeca-tabel gehaald op leeftijd (21+ is 100%); je kunt het overschrijven. Store Manager en Junior Store Manager: jij vult het eigen bruto maandsalaris (fulltime) in. De proeftijd volgt de wet (geen bij 6 maanden of korter, 1 maand tot 2 jaar), ook overschrijfbaar.',
+    'Drie knoppen: <b>Voorbeeld-PDF</b> (niets verstuurd), <b>TESTcontract naar mezelf</b> (hele cyclus: mail, ondertekenlink, code, getekende kopie, zonder dat de status van de medewerker verandert, met &quot;TEST&quot; voor de naam) en <b>Verstuur aan de medewerker</b> (pas mogelijk na ID-controle).',
+    'Na verzenden wordt de status <b>Contract verstuurd</b>, en automatisch <b>Getekend</b> zodra de medewerker getekend heeft. In het tabblad kun je ook het aanbod (functie, start, uren, duur) aanpassen.',
+    'BSN en IBAN staan niet op dit contract: die staan alleen in de PDF van het indienstformulier. Het aanbod aanpassen en het BSN toevoegen kan via Contract op maat als dat nodig is.',
+    'Voor de beheerder: voer <code>supabase/migrations/0030_medewerkers_contract.sql</code> uit in de Supabase SQL Editor.'
+  ] },
   { nummer: '0.66.1', datum: '16-12-2026', titel: 'Overzicht: salaris-deadlines in een eigen balk bovenaan', punten: [
     'De taken <b>Uren / mutaties / uitdienst doorgeven aan Mahdia</b> verdwenen tussen de andere meldingen. Ze staan nu in een opvallende balk <b>Salaris: nu doorgeven aan Mahdia</b> boven de tegels, oranje, en rood zodra de deadline vandaag is of voorbij.',
     'De balk verdwijnt vanzelf zodra de stap is afgevinkt bij Loonadministratie. In de lijst eronder en in de tegels tellen ze niet meer mee.'

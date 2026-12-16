@@ -92,3 +92,5 @@ exports.handler = beveiligd('contract-maatwerk', async (event, g) => {
   await logActie({ door: g.email, actie: 'mail', bron: 'contract-maatwerk', veld: 'contract', rij, naam: b.c.naam, nieuw: to, details: b.samenvatting });
   return { bericht: 'Contract verstuurd naar ' + to + ' (met link om digitaal te ondertekenen).', rij, let_op: b.let_op };
 });
+// v0.67.0: hergebruikt door nieuwe-medewerker.js (contract vanuit de wizard-flow)
+exports.mailHtml = mailHtml; exports.mailPlain = mailPlain;

@@ -69,4 +69,29 @@ const d1 = N.leesDag1Token(N.maakDag1Token(r)); assert.strictEqual(d1.m, 'abc-12
 assert.throws(() => N.leesDag1Token(N.maakToken(r)));                       // wizardtoken werkt niet als dag-1-link
 assert.throws(() => U.leesToken(N.maakDag1Token(r)));                       // dag-1-link werkt niet in de losse pagina's
 assert.throws(() => N.leesDag1Token(N.maakDag1Token(r), new Date(Date.now() + 60 * 864e5)));  // verlopen na 45 dagen
+
+// --- v0.67.0: contract uit de nieuwe-medewerker-flow ---
+const NC = require('../netlify/functions/_lib/nieuwcontract.js'), CM = require('../netlify/functions/_lib/contractmaatwerk.js');
+const gv = { adres: 'Teststraat 1', postcode: '1234 AB', woonplaats: 'Amsterdam', geboortedatum: '11-06-2001' };
+const rec = (aanbod, extra) => Object.assign({ voornaam: 'Test', achternaam: 'Persoon', email: 't@x.nl', taal: 'NL', winkel_code: 'KP', aanbod }, extra);
+// CAO-uurloon naar leeftijd (21+ = 100%, 18 = 65%, 14 bestaat niet)
+assert.strictEqual(NC.caoUurloon('11-06-2001', new Date(2027, 0, 4)).bedrag, 14.99); assert.strictEqual(NC.caoUurloon('11-06-2008', new Date(2027, 0, 4)).pct, 65); assert.strictEqual(NC.caoUurloon('11-06-2013', new Date(2027, 0, 4)).bedrag, 0);
+assert.strictEqual(NC.leeftijdOp('04-01-2006', new Date(2027, 0, 4, 12)), 21); assert.strictEqual(NC.leeftijdOp('05-01-2006', new Date(2027, 0, 4, 12)), 20);
+// proeftijd wettelijk
+assert.strictEqual(NC.proeftijdVoor('bepaald', new Date(2027, 0, 4), new Date(2027, 5, 30)), 0); assert.strictEqual(NC.proeftijdVoor('bepaald', new Date(2027, 0, 4), new Date(2027, 7, 3)), 1); assert.strictEqual(NC.proeftijdVoor('onbepaald'), 2);
+// Sla maker: oproep, CAO-uurloon, bouwt zonder fouten, naam/adres uit de wizard
+let f = NC.formulier(rec({ functie: 'SLA_MAKER', startdatum: '2027-01-04', vorm: 'oproep', duur: 'bepaald', uren: '0' }), gv, {});
+assert.deepStrictEqual(f.fouten, []); assert.strictEqual(f.p.bedrag, '14.99'); assert.strictEqual(f.p.loonsoort, 'uur'); assert.strictEqual(f.p.basis, 'slamaker'); assert.strictEqual(f.proeftijd, 1);
+let b = CM.bouw(f.p); assert.deepStrictEqual(b.fouten, [], JSON.stringify(b.fouten)); assert.ok(/14,99/.test(b.samenvatting) && /Test Persoon/.test(b.tekst) && /Teststraat 1/.test(b.tekst));
+// Store Manager: maandbedrag verplicht, vaste uren
+f = NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-04', vorm: 'vaste_uren', duur: 'onbepaald', uren: '38' }), gv, {});
+assert.ok(f.fouten.some(x => /maandsalaris/.test(x)));
+f = NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-04', vorm: 'vaste_uren', duur: 'onbepaald', uren: '38' }), gv, { bedrag: '3250', teken: 'uit' });
+assert.deepStrictEqual(f.fouten, []); assert.strictEqual(f.p.soort, 'onbepaald'); assert.strictEqual(f.p.werkgeverTekent, false); assert.strictEqual(f.proeftijd, 2);
+b = CM.bouw(f.p); assert.deepStrictEqual(b.fouten, [], JSON.stringify(b.fouten));
+// bepaalde tijd zonder einddatum: standaardlooptijd 7 maanden; handmatige proeftijd wint
+f = NC.formulier(rec({ functie: 'JUNIOR_SM', startdatum: '2027-01-04', vorm: 'vaste_uren', duur: 'bepaald', uren: '32' }), gv, { bedrag: '2900', proeftijd: '0' });
+assert.strictEqual(f.p.maanden, '7'); assert.strictEqual(f.einddatum, '2027-08-03'); assert.strictEqual(f.proeftijd, 0);
+// ontbrekende input geeft uitleg, geen crash
+assert.ok(NC.formulier(rec({}), gv, {}).fouten.length >= 3); assert.ok(NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-04', vorm: 'oproep' }), null, {}).fouten.some(x => /indienstformulier/.test(x)));
 console.log('nieuwemw tests OK');

@@ -51,7 +51,8 @@ function valideer(inv, nu) {
   const a = inv.aanbod || {}, heeft = ['functie', 'startdatum', 'vorm', 'duur', 'einddatum', 'uren'].some(k => tekst(a[k], 20) !== '');
   s.aanbod = {};
   if (heeft) {
-    const ao = { functie: tekst(a.functie, 20), startdatum: tekst(a.startdatum, 12), vorm: tekst(a.vorm, 20), duur: tekst(a.duur, 12) || 'bepaald', einddatum: tekst(a.einddatum, 12), uren: tekst(a.uren, 6).replace(',', '.') };
+    const ao = { functie: tekst(a.functie, 20), startdatum: tekst(a.startdatum, 12), vorm: tekst(a.vorm, 20), duur: tekst(a.duur, 12) || 'bepaald', einddatum: tekst(a.einddatum, 12), uren: tekst(a.uren, 6).replace(',', '.'), bedrag: tekst(a.bedrag, 12).replace(',', '.') };
+    if (!ao.bedrag) delete ao.bedrag; else if (!(Number(ao.bedrag) > 0)) f['aanbod.bedrag'] = 'ongeldig';
     if (!FUNCTIES.some(x => x.code === ao.functie)) f['aanbod.functie'] = ao.functie ? 'ongeldig' : 'leeg';
     const st = datumOk(ao.startdatum), dg = st ? (st - nu) / 864e5 : 0;
     if (!ao.startdatum) f['aanbod.startdatum'] = 'leeg'; else if (!st) f['aanbod.startdatum'] = 'ongeldig'; else if (dg < -60 || dg > 400) f['aanbod.startdatum'] = 'bereik'; else ao.startdatum = iso(st);
@@ -160,6 +161,16 @@ async function synchroniseer(rijen) {
       const nu = new Date().toISOString();
       const { error } = await admin().from('hr_medewerkers').update({ status: 'gegevens_binnen', gegevens_binnen_op: nu, updated_at: nu }).eq('id', r.id).eq('status', 'uitgenodigd');
       if (!error) { r.status = 'gegevens_binnen'; r.gegevens_binnen_op = nu; await require('./auth').logActie({ door: 'systeem', actie: 'status', bron: 'medewerker', veld: 'gegevens_binnen', naam: naamVan(r), nieuw: r.id, details: 'Alle drie de stappen van de wizard zijn binnen: controleren door HR' }); }
+    }
+  }
+  // v0.67.0: contract getekend? (hr_ondertekening, soort contract, op naam van het record)
+  const wacht = rijen.filter(r => r.status === 'contract_verstuurd');
+  if (wacht.length) {
+    const { data } = await admin().from('hr_ondertekening').select('naam,status,getekend_op').eq('soort', 'contract').eq('status', 'getekend').in('naam', wacht.map(naamVan)).limit(100);
+    for (const r of wacht) {
+      const t = (data || []).find(x => x.naam === naamVan(r)); if (!t) continue;
+      const { error } = await admin().from('hr_medewerkers').update({ status: 'getekend', contract_getekend_op: t.getekend_op, updated_at: new Date().toISOString() }).eq('id', r.id).eq('status', 'contract_verstuurd');
+      if (!error) { r.status = 'getekend'; r.contract_getekend_op = t.getekend_op; }
     }
   }
   return rijen;

@@ -20,6 +20,7 @@
     if (m.id_verloop === 'verlopen') h += '<br><span class="badge br">ID verlopen</span>'; else if (m.id_verloop === 'binnenkort') h += '<br><span class="badge bo">ID verloopt binnen 3 mnd</span>';
     h += m.id_origineel_gezien_op ? '<br><span class="badge bg">Origineel gezien ' + kort(m.id_origineel_gezien_op) + '</span>' : (m.id_gecontroleerd_op && m.status !== 'uit_dienst' ? '<br><span class="badge boat">Origineel nog niet gezien</span>' : '');
     if (m.id_retour_reden) h += '<br><span class="badge bo" title="' + esc(m.id_retour_reden) + '">Retour: ' + esc(m.id_retour_reden.slice(0, 40)) + '</span>';
+    if (m.contract_getekend_op) h += '<br><span class="badge bg">Contract getekend ' + kort(m.contract_getekend_op) + '</span>'; else if (m.contract_verstuurd_op) h += '<br><span class="badge bb">Contract verstuurd ' + kort(m.contract_verstuurd_op) + '</span>';
     if (m.id_bewaren_tot) h += '<br><span style="color:#888;font-size:.72rem">ID bewaren tot ' + kort(m.id_bewaren_tot) + '</span>';
     return h;
   }
@@ -32,6 +33,7 @@
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="dag1" data-id="' + esc(m.id) + '" type="button" title="Link voor de store manager: originele ID gezien">SM-link</button> ';
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst' && m.status !== 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="uitdienst" data-id="' + esc(m.id) + '" type="button">Uit dienst</button> ';
     if (m.id_opruimen) acties += '<button class="btn bd bsm" data-nm="opruimen" data-id="' + esc(m.id) + '" type="button" style="color:#a02">ID-kopie verwijderen</button> ';
+    if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bp bsm" data-nm="contract" data-id="' + esc(m.id) + '" type="button">Contract</button> ';
     if (m.status === 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="herinneren" data-id="' + esc(m.id) + '" type="button">Herinnering</button> ';
     if (m.id_bestanden && m.id_bestanden.length) m.id_bestanden.forEach(function (b, i) { acties += '<button class="btn bd bsm" data-nm="id" data-id="' + esc(m.id) + '" data-key="' + esc(b.key) + '" type="button">ID ' + (i + 1) + '</button> '; });
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="intrekken" data-id="' + esc(m.id) + '" type="button">Intrekken</button>';
@@ -79,10 +81,12 @@
     g('nm-aanmaken').onclick = function () { aanmaken(false); };
     g('nm-preview').onclick = function () { aanmaken(true); };
     g('nm-ververs').onclick = laad;
+    g('nm-contract').onclick = function (e) { var k = e.target.closest('button[data-nmc]'); if (k) contractActie(k.getAttribute('data-nmc')); };
     g('nm-vorm').onchange = urenAan; g('nm-duur').onchange = urenAan;
     g('nm-lijst').onclick = async function (e) {
       var k = e.target.closest('button[data-nm]'); if (!k) return;
       var id = k.getAttribute('data-id'), soort = k.getAttribute('data-nm'), m = data.medewerkers.filter(function (x) { return x.id === id; })[0];
+      if (soort === 'contract') { contractPaneel(m); return; }
       if (soort === 'herinneren') { k.disabled = true; var r = await actie('herinneren', id); if (r) { A().toast(r.bericht, 'ok'); await laad(); } else k.disabled = false; }
       if (soort === 'id') { var u = await actie('id-bekijken', id, { key: k.getAttribute('data-key') }); if (u) window.open(u.url, '_blank', 'noopener'); }
       if (soort === 'controleren') {
@@ -111,6 +115,47 @@
         var r2 = await actie('intrekken', id, { reden: reden.trim() }); if (r2) { A().toast(r2.bericht, 'ok'); await laad(); }
       }
     };
+  }
+
+  // ---- v0.67.0: contract maken (voorbeeld, test naar jezelf, echt versturen) ----
+  var cId = null;
+  function cMelding(cls, t) { var e = g('nmc-melding'); if (e) e.innerHTML = t ? '<div class="alert ' + cls + '" style="margin:8px 0 0;font-size:.82rem">' + esc(t) + '</div>' : ''; }
+  function contractPaneel(m) {
+    cId = m.id; var a = m.aanbod || {}, sla = a.functie === 'SLA_MAKER', f = (data.functies.filter(function (x) { return x.code === a.functie; })[0] || {}).label || 'functie nog niet gekozen';
+    var ontbreekt = !a.functie || !a.startdatum || !a.vorm;
+    var opt = function (rijen, sel) { return rijen.map(function (x) { return '<option value="' + esc(x.code) + '"' + (x.code === sel ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join(''); };
+    var aanbodHtml = '<details' + (ontbreekt ? ' open' : '') + ' style="margin:0 0 12px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700">Aanbod aanpassen (functie, start, uren)</summary><div style="padding-top:8px">'
+      + '<div class="fr"><div class="fg"><label>Functie</label><select id="nma-functie"><option value="">Kies…</option>' + opt(data.functies, a.functie) + '</select></div><div class="fg"><label>Startdatum</label><input type="date" id="nma-start" value="' + esc(a.startdatum || '') + '"></div></div>'
+      + '<div class="fr"><div class="fg"><label>Contractvorm</label><select id="nma-vorm"><option value="">Kies…</option>' + opt(data.vormen, a.vorm) + '</select></div><div class="fg"><label>Uren per week</label><input type="number" id="nma-uren" min="1" max="48" step="0.5" value="' + esc(a.vorm === 'oproep' ? '' : a.uren || '') + '"></div></div>'
+      + '<div class="fr"><div class="fg"><label>Duur</label><select id="nma-duur">' + opt(data.duren, a.duur || 'bepaald') + '</select></div><div class="fg"><label>Einddatum <span style="color:#888;font-weight:400">(optioneel)</span></label><input type="date" id="nma-eind" value="' + esc(a.einddatum || '') + '"></div></div>'
+      + '<button class="btn bd bsm" data-nmc="aanbod" type="button">Aanbod opslaan</button></div></details>';
+    g('nm-contract').innerHTML = '<div class="cm-kop">Contract voor ' + esc(m.naam) + '</div><div class="alert grijs" style="margin:0 0 10px;font-size:.82rem">' + esc(f) + (a.startdatum ? ' · start ' + kort(a.startdatum) : '') + (a.vorm === 'oproep' ? ' · oproep' : a.uren ? ' · ' + a.uren + ' u/wk' : '') + '. Adres en geboortedatum komen uit stap 1 van de wizard.'
+      + (ontbreekt ? '<br><strong>Vul eerst functie, startdatum en contractvorm in het aanbod in (de medewerker zelf kan dat niet).</strong>' : '') + '</div>' + aanbodHtml
+      + '<div class="fr">' + (sla ? '<div class="fg"><label>Uurloon <span style="color:#888;font-weight:400">(leeg = CAO Horeca-tabel op leeftijd)</span></label><input type="text" id="nmc-uurloon" placeholder="automatisch"></div>' : '<div class="fg"><label>Bruto maandsalaris (fulltime) <span style="color:#c0392b">verplicht</span></label><input type="text" id="nmc-bedrag" value="' + esc(a.bedrag || '') + '" placeholder="bijv. 3250"></div>')
+      + '<div class="fg"><label>Proeftijd (maanden) <span style="color:#888;font-weight:400">(leeg = wettelijk)</span></label><input type="number" id="nmc-proef" min="0" max="2"></div></div>'
+      + '<div class="fr"><div class="fg"><label>Duur (maanden, bij bepaalde tijd)</label><select id="nmc-maanden"><option value="7">7</option><option value="12">12</option><option value="16">16</option></select></div>'
+      + '<div class="fg"><label>Ondertekening werkgever</label><select id="nmc-teken"><option value="jop">Handtekening i.o. Jop</option><option value="uit">Niet digitaal</option></select></div></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bd" data-nmc="voorbeeld" type="button">📄 Voorbeeld-PDF</button><button class="btn bp" data-nmc="test" type="button">🧪 TESTcontract naar mezelf</button><button class="btn bd" data-nmc="echt" type="button">✉️ Verstuur aan de medewerker</button></div>'
+      + (m.status === 'contract_verstuurd' ? '<label style="display:block;margin-top:8px;font-size:.8rem"><input type="checkbox" id="nmc-opnieuw"> Contract is al verstuurd: opnieuw versturen</label>' : '')
+      + '<div id="nmc-melding"></div><div class="alert grijs" style="margin:10px 0 0;font-size:.76rem">Het TESTcontract gaat naar jouw eigen e-mailadres met "TEST" voor de naam, de status van de medewerker verandert niet. Als je het ondertekent komt de getekende kopie in het dossier onder de naam "TEST …": haal die daarna weg.</div>';
+    g('nm-contract').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  async function aanbodOpslaan() {
+    var ao = { functie: g('nma-functie').value, startdatum: g('nma-start').value, vorm: g('nma-vorm').value, uren: g('nma-uren').value, duur: g('nma-duur').value, einddatum: g('nma-eind').value };
+    var r = await A().api('/api/nieuwe-medewerker', { actie: 'bewerken', id: cId, aanbod: ao });
+    if (!r.success) { cMelding('rood', r.bericht || 'Mislukt'); return; }
+    A().toast(r.bericht, 'ok'); await laad(); var m = data.medewerkers.filter(function (x) { return x.id === cId; })[0]; if (m) contractPaneel(m);
+  }
+  async function contractActie(soort) {
+    if (soort === 'aanbod') return aanbodOpslaan();
+    var o = { id: cId, bedrag: (g('nmc-bedrag') || {}).value, uurloon: (g('nmc-uurloon') || {}).value, proeftijd: g('nmc-proef').value, maanden: g('nmc-maanden').value, teken: g('nmc-teken').value, opnieuw: !!(g('nmc-opnieuw') && g('nmc-opnieuw').checked) };
+    if (soort === 'echt' && !confirm('Het contract nu écht naar de medewerker sturen?')) return;
+    var r = await A().api('/api/nieuwe-medewerker', Object.assign(o, { actie: soort === 'voorbeeld' ? 'contract-voorbeeld' : 'contract-versturen', test: soort === 'test' }));
+    if (!r.success) { cMelding('rood', r.bericht || 'Mislukt'); return; }
+    var tekst = (r.bericht ? r.bericht + ' ' : '') + r.samenvatting + (r.loon && r.loon.bron ? ' · loon: ' + r.loon.bron : '') + (r.let_op && r.let_op.length ? ' · Let op: ' + r.let_op.join(' ') : '');
+    cMelding(r.let_op && r.let_op.length ? 'oranje' : 'groen', tekst);
+    if (soort === 'voorbeeld' && r.pdf) { var bin = atob(r.pdf), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); window.open(URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), '_blank'); }
+    if (soort !== 'voorbeeld') { A().toast(r.bericht, 'ok'); await laad(); }
   }
   var gekoppeld = false;
   window.nieuwemwLaad = function () { if (!gekoppeld && g('nm-aanmaken')) { gekoppeld = true; koppel(); } laad(); };

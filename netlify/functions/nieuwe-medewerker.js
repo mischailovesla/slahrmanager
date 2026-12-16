@@ -15,6 +15,26 @@ const N = require('./_lib/nieuwemw');
 const ID = require('./_lib/identiteit');
 const { SHEETS } = require('./_lib/config');
 const { stempel, kort } = require('./_lib/datum');
+const NC = require('./_lib/nieuwcontract');
+const CM = require('./_lib/contractmaatwerk');
+const P = require('./_lib/pdf');
+const D = require('./_lib/datum');
+const I = require('./_lib/indienst');
+
+// Contract opbouwen uit het record + de gegevens uit de wizard. Geeft { f, b, png } of gooit een fout met uitleg.
+async function contractBouwen(r, p) {
+  const gegevens = await I.gegevensVan(N.naamVan(r), r.email).catch(() => null);
+  const opties = { bedrag: p.bedrag, uurloon: p.uurloon, maanden: p.maanden, proeftijd: p.proeftijd, einddatum: p.einddatum, teken: p.teken };
+  const f = NC.formulier(r, gegevens, opties);
+  if (f.fouten.length) throw new Error(f.fouten.join(' '));
+  if (p.test) f.p.naam = 'TEST ' + f.p.naam;
+  f.p._huisregels = await require('./_lib/shiftbasetemplates').huisregels();
+  let png = null;
+  if (f.p.werkgeverTekent) { png = require('./_lib/brieftemplates').handtekening(); if (!png) throw new Error('Geen handtekening beschikbaar: kies "Niet digitaal".'); }
+  const b = CM.bouw(f.p);
+  if (b.fouten.length) throw new Error(b.fouten.join(' '));
+  return { f, b, png, gegevens };
+}
 
 const nu = () => stempel(new Date());
 // Loonheffingsrij zoals de bestaande uitnodiging dat doet: kolom 4 'Verzonden op …' (groen), 5 datum, 7 taal.
@@ -52,7 +72,7 @@ function openbaar(r) {
     status: r.status, voortgang: r.voortgang, id_type: r.id_type, id_bestanden: (r.id_bestanden || []).map(b => ({ key: b.key, naam_orig: b.naam_orig, bytes: b.bytes, mime: b.mime })),
     id_ontvangen_op: r.id_ontvangen_op, uitgenodigd_op: r.uitgenodigd_op, laatste_herinnering: r.laatste_herinnering, aantal_herinneringen: r.aantal_herinneringen || 0, gegevens_binnen_op: r.gegevens_binnen_op, aangemaakt_door: r.aangemaakt_door,
     id_geldig_tot: r.id_geldig_tot, id_verloop: ID.verloopStatus(r.id_geldig_tot), id_gecontroleerd_op: r.id_gecontroleerd_op, id_gecontroleerd_door: r.id_gecontroleerd_door, id_origineel_gezien_op: r.id_origineel_gezien_op,
-    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
+    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, contract_verstuurd_op: r.contract_verstuurd_op, contract_getekend_op: r.contract_getekend_op, contract_samenvatting: r.contract_samenvatting, id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
 }
 
 exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
@@ -90,7 +110,7 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     return { bericht: (actie === 'herinneren' ? 'Herinnering' : 'Uitnodiging') + ' verstuurd naar ' + r.email };
   }
   if (actie === 'bewerken') {
-    const v = N.valideer({ voornaam: r.voornaam, achternaam: r.achternaam, email: r.email, winkel: p.winkel || r.winkel_code, taal: p.taal || r.taal, aanbod: p.aanbod });
+    const v = N.valideer({ voornaam: r.voornaam, achternaam: r.achternaam, email: r.email, winkel: p.winkel || r.winkel_code, taal: p.taal || r.taal, aanbod: Object.assign({}, p.aanbod, p.aanbod && p.aanbod.bedrag === undefined && r.aanbod && r.aanbod.bedrag ? { bedrag: r.aanbod.bedrag } : {}) });
     const bad = Object.keys(v.fouten).filter(k => k === 'winkel' || k === 'taal' || k.indexOf('aanbod.') === 0);
     if (bad.length) throw new Error('Controleer: ' + N.foutenTekst(Object.fromEntries(bad.map(k => [k, v.fouten[k]]))));
     await N.bijwerken(r.id, { aanbod: v.schoon.aanbod, winkel_code: v.schoon.winkel, taal: v.schoon.taal });
@@ -156,6 +176,30 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     await N.bijwerken(r.id, { id_bestanden: [], id_type: null, id_verwijderd_op: new Date().toISOString() });
     await logActie({ door: g.email, actie: 'verwijder', bron: 'medewerker', veld: 'id-kopie', naam: '', nieuw: r.id, details: n + ' bestand(en) na bewaartermijn' });
     return { bericht: 'ID-kopie van ' + naam + ' verwijderd (' + n + ' bestand(en)).' };
+  }
+  if (actie === 'contract-voorbeeld' || actie === 'contract-versturen') {
+    if (['ingetrokken', 'uit_dienst'].includes(r.status)) throw new Error('Deze medewerker is afgesloten.');
+    const test = !!p.test;
+    if (actie === 'contract-versturen' && !test && !['gecontroleerd', 'contract_verstuurd'].includes(r.status)) throw new Error('Controleer eerst de ID-kopie (status "Gecontroleerd") voordat je het echte contract verstuurt. Testen naar jezelf kan altijd.');
+    if (actie === 'contract-versturen' && !test && r.status === 'contract_verstuurd' && !p.opnieuw) throw new Error('Het contract is al verstuurd. Vink "opnieuw versturen" aan als je het echt nog een keer wilt sturen.');
+    const { f, b, png } = await contractBouwen(r, Object.assign({}, p, { test }));
+    const pdf = await P.maakOpgemaakteBrief(b.tekst, { titel: b.titel, handtekening: png });
+    const bestandsnaam = 'Arbeidsovereenkomst_' + D.veiligeNaam(b.c.naam) + '.pdf';
+    const info = { samenvatting: b.samenvatting, let_op: b.let_op, loon: f.loon, proeftijd: f.proeftijd, einddatum: f.einddatum };
+    if (actie === 'contract-voorbeeld') { await logActie({ door: g.email, actie: 'document', bron: 'medewerker', veld: 'contract-voorbeeld', naam, details: b.samenvatting }); return Object.assign({ pdf: pdf.toString('base64'), bestandsnaam }, info); }
+    const to = test ? g.email : r.email;
+    const cmod = require('./contract-maatwerk'), link = require('./_lib/uploads').uploadLink('contract', b.c.naam);
+    const subject = (test ? '[TEST] ' : '') + 'Je arbeidsovereenkomst bij ' + b.c.bv + ' - graag ondertekenen';
+    const resendId = await M.verstuur({ to, subject, text: cmod.mailPlain(b.c.naam, b.c.functie, b.c.bv, link), html: cmod.mailHtml(b.c.naam, b.c.functie, b.c.bv, link),
+      attachments: [{ filename: bestandsnaam, content: pdf.toString('base64') }], tags: [{ name: 'bron', value: 'medewerker-contract' }] });
+    let rij = null;
+    if (!test) rij = await S.logBrief({ naam: b.c.naam, email: to, bv: b.c.bv, categorie: 'Contract op maat', onderwerp: b.titel + ' (' + b.samenvatting + ')', tekst: CM.redigeer(b.tekst), metPdf: true }, D.stempel());
+    try { await require('./_lib/ondertekening').aanmaken({ soort: 'contract', type: 'contract-maatwerk', titel: (test ? '[TEST] ' : '') + b.titel, naam: b.c.naam, email: to, rij, taal: 'NL', pdf, door: g.email }); }
+    catch (e) { console.warn('ondertekening aanmaken:', e.message); }
+    await M.logMail({ door: g.email, bron: 'medewerker-contract', type: test ? 'contract-test' : 'contract', naar: to, naam: b.c.naam, onderwerp: subject, taal: 'NL', rij, resend_id: resendId });
+    await logActie({ door: g.email, actie: 'mail', bron: 'medewerker', veld: test ? 'contract-test' : 'contract', rij, naam, nieuw: to, details: b.samenvatting });
+    if (!test) await N.bijwerken(r.id, { aanbod: Object.assign({}, r.aanbod || {}, f.p.bedrag && f.p.vorm !== 'oproep' ? { bedrag: String(f.p.bedrag) } : {}), status: 'contract_verstuurd', contract_rij: rij, contract_verstuurd_op: new Date().toISOString(), contract_samenvatting: b.samenvatting.slice(0, 300) });
+    return Object.assign({ bericht: test ? 'TESTcontract verstuurd naar ' + to + ' (jezelf). Open de mail, onderteken met de link en kijk of alles klopt. De status van ' + naam + ' is niet gewijzigd.' : 'Contract verstuurd naar ' + to + ' (met link om digitaal te ondertekenen).' }, info);
   }
   if (actie === 'id-bekijken') {
     const b = (r.id_bestanden || []).find(x => x.key === p.key);
