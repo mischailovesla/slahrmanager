@@ -271,12 +271,28 @@ function vastZiekteControle(vl, vastloners, med) {
   return uit;
 }
 
+// ---------- Nieuwe vastloners (eerste vastloon): uit het medewerkerregister (hr_medewerkers.aanbod) ----------
+// Alleen Store Manager / Junior Store Manager met vaste uren: bij hen hoort een eigen maandbedrag (fulltime) dat HR in het contract vastlegt.
+const NIEUW_FUNCTIES = { SM: 'Store Manager', JUNIOR_SM: 'Junior Store Manager' };
+const euroTekst = n => '€ ' + Number(n).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function nieuweVastloners(rijen, van, tot) { // van/tot als jjjj-mm-dd: startdatum valt in de periode
+  const uit = [];
+  for (const r of rijen || []) {
+    const a = r.aanbod || {}, functie = NIEUW_FUNCTIES[a.functie], s = String(a.startdatum || '').slice(0, 10);
+    if (!functie || a.vorm === 'oproep' || r.status === 'ingetrokken' || !/^\d{4}-\d{2}-\d{2}$/.test(s) || s < van || s > tot) continue;
+    const w = (C.WINKEL_BV_MAP || {})[r.winkel_code], bedrag = Number(String(a.bedrag || '').replace(',', '.'));
+    const naam = [r.voornaam, r.tussenvoegsel, r.achternaam].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+    uit.push({ naam, functie, winkel: w ? w.naam : (r.winkel_code || '-'), start: ddmm(s), startIso: s, uren: a.uren ? String(a.uren).replace('.', ',') : '', bedrag: bedrag > 0 ? bedrag : null });
+  }
+  return uit.sort((x, y) => x.startIso.localeCompare(y.startIso) || x.naam.localeCompare(y.naam, 'nl'));
+}
+
 // ---------- Mail aan Mahdia (concept; HR controleert en verstuurt) ----------
 const uurTekst = n => String(r2(n)).replace('.', ',');
-function bouwMutatieMail(vl, ud, afzender) {
+function bouwMutatieMail(vl, ud, afzender, nieuw) {
   const p = vl.periode, regels = [];
   const metMutatie = vl.regels.filter(r => r.heeftMutatie), zonder = vl.regels.length - metMutatie.length;
-  regels.push('Hoi Mahdia,', '', 'Hierbij de mutaties voor de vastloners over de periode ' + p.start + ' t/m ' + p.eind + ' en de medewerkers die uit dienst gaan of zijn gegaan.', '');
+  regels.push('Hoi Mahdia,', '', 'Hierbij de mutaties voor de vastloners over de periode ' + p.start + ' t/m ' + p.eind + ', de nieuwe vastloners en de medewerkers die uit dienst gaan of zijn gegaan.', '');
   regels.push('MUTATIES VASTLONERS');
   if (!metMutatie.length) regels.push('Geen mutaties in deze periode.');
   for (const r of metMutatie) {
@@ -289,6 +305,9 @@ function bouwMutatieMail(vl, ud, afzender) {
   const wacht = vl.regels.filter(r => r.wachtdagen.length);
   if (!wacht.length) regels.push('Geen wachtdagen in deze periode.');
   for (const r of wacht) regels.push('- ' + r.naam + ': ' + r.wachtdagen.map(w => w.datum + (w.uren ? ' (' + uurTekst(w.uren) + ' uur)' : '')).join(', '));
+  regels.push('', 'NIEUW IN DIENST - EERSTE VASTLOON (start ' + vl.periode.start + ' t/m ' + vl.periode.eind + ')');
+  if (!(nieuw || []).length) regels.push('Geen nieuwe vastloners in deze periode.');
+  for (const x of nieuw || []) regels.push('- ' + x.naam + ' (' + x.functie + ', ' + x.winkel + '): start ' + x.start + (x.uren ? ', contract ' + x.uren + ' uur per week' : '') + ', ' + (x.bedrag ? euroTekst(x.bedrag) + ' bruto per maand (fulltime, exclusief vakantietoeslag)' : 'maandbedrag: [nog invullen]'));
   regels.push('', 'UIT DIENST (einddatum ' + ud.venster.van + ' t/m ' + ud.venster.tot + ')');
   if (!ud.uitdienst.length) regels.push('Niemand uit dienst in deze periode.');
   for (const x of ud.uitdienst) regels.push('- ' + x.naam + ' (' + (x.bv ? x.bv + ', ' : '') + x.winkel + ', ' + x.soort + '): laatste dag ' + x.einddatum);
@@ -368,13 +387,18 @@ async function laadMutaties(jaar, maand, afzender) {
   const vw = vastVenster(p.jaar, p.maand);
   const ud = uitdienstLijst(users, med, ontslag, isoVan(vw.start), isoVan(vw.eind));
   if (ontslagFout) ud.controle.unshift({ ernst: 'grijs', tekst: 'Ontslagdossiers konden niet worden gelezen (' + ontslagFout + '); alleen Shiftbase is gecontroleerd.' });
-  const mail = bouwMutatieMail(vl, ud, afzender), ziekteVast = vastZiekteControle(vl, vl.vastloners, med);
+  let nieuwVast = [];
+  try {
+    nieuwVast = nieuweVastloners(await require('./nieuwemw').lijst(false), isoVan(vw.start), isoVan(vw.eind));
+    for (const x of nieuwVast) if (!x.bedrag) ud.controle.unshift({ ernst: 'oranje', tekst: 'Nieuwe vastloner ' + x.naam + ' (start ' + x.start + ') heeft geen maandbedrag in het dashboard; vul het zelf in de mail aan Mahdia in.' });
+  } catch (e) { ud.controle.unshift({ ernst: 'grijs', tekst: 'Nieuwe vastloners konden niet worden gelezen (' + e.message + '); de mail bevat dat blok niet.' }); }
+  const mail = bouwMutatieMail(vl, ud, afzender, nieuwVast), ziekteVast = vastZiekteControle(vl, vl.vastloners, med);
   const st = await leesStatus(p.jaar, p.maand);
-  return { periode: vl.periode, vastloners: { aantal: vl.aantalVastloners, totalen: vl.totalen, waarschuwingen: vl.waarschuwingen, regels: vl.regels.filter(r => r.heeftMutatie).map(r => ({ naam: r.naam, locatie: r.locatie, verlofDagen: r.verlofDagen, ziekDagen: r.ziekDagen, wachtdagen: r.wachtdagen, overig: r.overig.length })) }, uitdienst: ud, mail, ziekteVast, mailStatus: st.mail, aan: C.SALARIS_EMAIL, opgehaald: nuNL() };
+  return { periode: vl.periode, vastloners: { aantal: vl.aantalVastloners, totalen: vl.totalen, waarschuwingen: vl.waarschuwingen, regels: vl.regels.filter(r => r.heeftMutatie).map(r => ({ naam: r.naam, locatie: r.locatie, verlofDagen: r.verlofDagen, ziekDagen: r.ziekDagen, wachtdagen: r.wachtdagen, overig: r.overig.length })) }, uitdienst: ud, nieuwVast, mail, ziekteVast, mailStatus: st.mail, aan: C.SALARIS_EMAIL, opgehaald: nuNL() };
 }
 async function status(jaar, maand) {
   const p = periode(jaar, maand), st = await leesStatus(p.jaar, p.maand);
   return { periode: p, stappen: stappenOverzicht(p.jaar, p.maand, st), mail: st.mail };
 }
 
-module.exports = { pnrVan, vastZiekteControle, vastVenster, periode, standaardMaand, STAPPEN, werkdagOpOfVoor, deadlineVan, stappenOverzicht, openStappen, leesStatus, zetStap, zetMail, bouwContext, verwerkUren, ziekteControle, berekenUurloners, uitdienstLijst, bouwMutatieMail, maakXlsx, uurlonersBladen, laadUurloners, laadMutaties, status };
+module.exports = { pnrVan, vastZiekteControle, vastVenster, periode, standaardMaand, STAPPEN, werkdagOpOfVoor, deadlineVan, stappenOverzicht, openStappen, leesStatus, zetStap, zetMail, bouwContext, verwerkUren, ziekteControle, berekenUurloners, uitdienstLijst, bouwMutatieMail, nieuweVastloners, maakXlsx, uurlonersBladen, laadUurloners, laadMutaties, status };

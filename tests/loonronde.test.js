@@ -175,3 +175,23 @@ assert.deepStrictEqual(speciaal.rijen[0], ['A & B <C> "D"', 1.25]);
   open = await L.openStappen(new Date(2026, 10, 20), zonder);                         // oktober valt vóór LOONRONDE_VANAF: geen alarm voor de oude ronde
   assert.deepStrictEqual(open, []);
 })().catch(e => { console.error('✗ loonronde (open stappen): ' + e.message); process.exit(1); });
+
+// v0.67.7: nieuwe vastloners (eerste vastloon) in de mail aan Mahdia
+{
+  const rijen = [
+    { voornaam: 'Nina', tussenvoegsel: 'van', achternaam: 'Dam', winkel_code: Object.keys(C.WINKEL_BV_MAP)[0], status: 'getekend', aanbod: { functie: 'SM', vorm: 'vaste_uren', startdatum: '2026-12-21', uren: '32', bedrag: '3250' } },
+    { voornaam: 'Zonder', achternaam: 'Bedrag', winkel_code: Object.keys(C.WINKEL_BV_MAP)[0], status: 'getekend', aanbod: { functie: 'JUNIOR_SM', vorm: 'vaste_uren', startdatum: '2026-12-18', uren: '40' } },
+    { voornaam: 'Sla', achternaam: 'Maker', status: 'getekend', aanbod: { functie: 'SLA_MAKER', vorm: 'oproep', startdatum: '2026-12-20' } },
+    { voornaam: 'Te', achternaam: 'Laat', status: 'getekend', aanbod: { functie: 'SM', vorm: 'vaste_uren', startdatum: '2027-01-05', bedrag: '3000' } },
+    { voornaam: 'Terug', achternaam: 'Getrokken', status: 'ingetrokken', aanbod: { functie: 'SM', vorm: 'vaste_uren', startdatum: '2026-12-22', bedrag: '3000' } }
+  ];
+  const nv = L.nieuweVastloners(rijen, '2026-11-18', '2026-12-17');
+  assert.strictEqual(nv.length, 0);
+  const nv2 = L.nieuweVastloners(rijen, '2026-12-18', '2027-01-17');
+  assert.deepStrictEqual(nv2.map(x => x.naam), ['Zonder Bedrag', 'Nina van Dam', 'Te Laat']);
+  const vlM = V.berekenMaand([], [], C.VL_TYPE_MAP, 2026, 12, { start: new Date(2026, 11, 18), eind: new Date(2027, 0, 17) });
+  const mailN = L.bouwMutatieMail(vlM, { uitdienst: [], controle: [], venster: { van: 'a', tot: 'b' } }, 'M', nv2);
+  for (const s of ['NIEUW IN DIENST - EERSTE VASTLOON', 'Nina van Dam (Store Manager', 'contract 32 uur per week', '3.250,00 bruto per maand', 'Zonder Bedrag (Junior Store Manager', 'maandbedrag: [nog invullen]']) assert.ok(mailN.text.includes(s), 'mail mist: ' + s);
+  assert.ok(!mailN.text.includes('Sla Maker') && !mailN.text.includes('Getrokken'));
+  assert.ok(L.bouwMutatieMail(vlM, { uitdienst: [], controle: [], venster: { van: 'a', tot: 'b' } }, 'M').text.includes('Geen nieuwe vastloners in deze periode.'));
+}

@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.7', datum: '17-12-2026', titel: 'Loonadministratie: nieuwe vastloners in de mail aan Mahdia', punten: [
+    'De mail aan Mahdia (18e) heeft een nieuw blok <b>Nieuw in dienst - eerste vastloon</b>: store managers en junior store managers met vaste uren die in de periode (18e t/m 17e) starten, met functie, winkel, startdatum, contracturen en het <b>maandbedrag</b> uit het contract.',
+    'Is het maandbedrag niet vastgelegd, dan staat er <b>[nog invullen]</b> in de mail en krijg je een melding om het zelf aan te vullen. Dit geldt voor medewerkers die via <b>Nieuwe medewerker</b> zijn aangemaakt.'
+  ] },
   { nummer: '0.67.6', datum: '17-12-2026', titel: 'Vastloners: zonder vakantie, en kopiëren als nette tabel', punten: [
     '<b>Vakantie</b> staat niet meer in het overzicht Vastloners en niet meer in de mail aan Mahdia: vakantie wordt in Shiftbase verwerkt en hoeft niet doorgegeven te worden. Een vastloner die alleen vakantie had telt niet meer als <b>met mutatie</b>.',
     '<b>Kopieer overzicht</b> maakt nu een nette tabel (medewerker, ziek, wachtdag, overig) die je direct in een mail kunt plakken. Plak je in een programma zonder opmaak, dan krijg je een leesbare lijst.'
