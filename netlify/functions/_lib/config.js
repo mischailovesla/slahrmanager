@@ -241,6 +241,10 @@ module.exports = {
     '1019464': { naam: 'Ouderschapsverlof', cat: 'overig', loon: 'betaald deel via UWV' },
     '1019465': { naam: 'Onbetaald verlof', cat: 'onbetaald', loon: 'inhouden op het salaris' }
   },
+  // Types op naam (kleine letters) voor opties waarvan het id niet in VL_TYPE_MAP staat; id-mapping wint
+  VL_NAAM_MAP: {
+    'gesloten winkel': { naam: 'Gesloten winkel', cat: 'negeren', loon: 'geen mutatie' }  // uren gewoon doorbetaald, geen melding aan salarisadministratie
+  },
   VL_ZIEKTE_WOORDEN: ['ziek', 'sick', 'verzuim'],
   VL_VERLOF_WOORDEN: ['vakantie', 'verlof', 'vrij', 'holiday', 'vacation', 'atv', 'tvt'],
   VL_SAMENTEL_DAGEN: 28,      // 4-wekenregel art. 7:629 lid 10 BW

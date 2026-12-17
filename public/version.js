@@ -2,6 +2,9 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.4', datum: '17-12-2026', titel: 'Vastloners: Gesloten winkel geeft geen waarschuwing meer', punten: [
+    'Het nieuwe verloftype <b>Gesloten winkel</b> uit Shiftbase gaf bij de vastloners de melding <b>niet ingedeeld</b>. Het wordt nu herkend op naam en genegeerd: de uren worden gewoon doorbetaald, dus er komt geen mutatie en niets naar de salarisadministratie.'
+  ] },
   { nummer: '0.67.3', datum: '16-12-2026', titel: 'Contract: handtekening werkt weer, Nieuwe medewerker beter leesbaar', punten: [
     'Bij het maken van een contract kwam de melding <b>Geen handtekening beschikbaar</b>. De handtekening i.o. Jop werd na het bundelen niet gevonden. Dat is opgelost en geldt ook voor <b>Contract op maat</b> en de <b>uitdienstbrieven</b>, waar de handtekening mogelijk ook ontbrak.',
     'Het tabblad <b>Nieuwe medewerker</b> heeft een breder formulier met de lijst ernaast (onder elkaar op een smal scherm), zodat de velden niet meer worden afgekapt.'

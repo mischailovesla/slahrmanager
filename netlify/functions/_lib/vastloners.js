@@ -43,6 +43,8 @@ async function verlofTypes() {
       const o = (o0 && o0.AbsenteeOption) || o0 || {}; const id = String(o.id || ''); if (!id) continue;
       const naam = String(o.option || o.name || o.title || o.description || ('optie ' + id));
       if (map[id]) { if (!map[id].naam) map[id].naam = naam; continue; }
+      const perNaam = (C.VL_NAAM_MAP || {})[naam.trim().toLowerCase()];
+      if (perNaam) { map[id] = Object.assign({}, perNaam); continue; }
       const cat = bevat(naam, C.VL_ZIEKTE_WOORDEN) ? 'ziekte' : bevat(naam, C.VL_VERLOF_WOORDEN) ? 'vakantie' : 'onbekend';
       map[id] = { naam, cat, loon: cat === 'onbekend' ? 'ONBEKEND type - handmatig beoordelen' : '' , onbekend: cat === 'onbekend' };
     }
