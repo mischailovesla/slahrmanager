@@ -103,7 +103,7 @@ function berekenMaand(vastloners, absLijst, typeMap, jaar, maand, venster) {
   const tot = { verlofDagen: 0, verlofUren: 0, ziekDagen: 0, ziekUren: 0, wachtdagen: 0, metMutatie: 0 };
   const regels = vastloners.map(v => {
     const r = perId[v.id]; r.verlofUren = Math.round(r.verlofUren * 100) / 100; r.ziekUren = Math.round(r.ziekUren * 100) / 100;
-    r.heeftMutatie = (r.verlofDagen + r.ziekDagen + r.overig.length) > 0;
+    r.heeftMutatie = (r.ziekDagen + r.overig.length + r.wachtdagen.length) > 0;   // vakantie wordt in Shiftbase verwerkt en niet doorgegeven
     tot.verlofDagen += r.verlofDagen; tot.verlofUren += r.verlofUren; tot.ziekDagen += r.ziekDagen; tot.ziekUren += r.ziekUren; tot.wachtdagen += r.wachtdagen.length; if (r.heeftMutatie) tot.metMutatie++;
     return r;
   });

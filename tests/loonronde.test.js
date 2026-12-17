@@ -117,7 +117,7 @@ const vl = V.berekenMaand(vastloners, [
 ], C.VL_TYPE_MAP, 2026, 10);
 const mail = L.bouwMutatieMail(vl, ud, 'Mischa');
 assert.ok(/01-10-2026 t\/m 31-10-2026/.test(mail.subject));
-for (const s of ['Hoi Mahdia,', 'over de periode 01-10-2026 t/m 31-10-2026', 'MUTATIES VASTLONERS', 'Lisa Seidelt (Zuidas)', 'Vakantie: 3 dag(en) / 24 uur', 'Ziek: 1 dag(en)', 'WACHTDAGEN (ZIEKTE)', '- Lisa Seidelt: 12-10-2026 (8 uur)', 'UIT DIENST (einddatum 01-10-2026 t/m 30-11-2026)', '- Mo Leaver (SLA Ceintuur BV, Ceintuurbaan, uurloner): laatste dag 20-10-2026', 'Geen mutaties bij de overige 1 vastloner(s).', 'Groet,\nMischa'])
+for (const s of ['Hoi Mahdia,', 'over de periode 01-10-2026 t/m 31-10-2026', 'MUTATIES VASTLONERS', 'Lisa Seidelt (Zuidas)', 'Ziek: 1 dag(en)', 'WACHTDAGEN (ZIEKTE)', '- Lisa Seidelt: 12-10-2026 (8 uur)', 'UIT DIENST (einddatum 01-10-2026 t/m 30-11-2026)', '- Mo Leaver (SLA Ceintuur BV, Ceintuurbaan, uurloner): laatste dag 20-10-2026', 'Geen mutaties bij de overige 1 vastloner(s).', 'Groet,\nMischa'])
   assert.ok(mail.text.indexOf(s) > -1, 'mail mist: ' + s);
 assert.ok(mail.text.indexOf('Anna Maeda') === -1, 'vastloner zonder mutatie staat niet in de lijst');
 const leeg = L.bouwMutatieMail(V.berekenMaand(vastloners, [], C.VL_TYPE_MAP, 2026, 10), { uitdienst: [], controle: [], venster: { van: '01-10-2026', tot: '30-11-2026' } }, '');

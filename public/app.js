@@ -2671,7 +2671,7 @@
     g('vl-pill').textContent = r.periode.label;
     st.innerHTML = 'Periode <strong>' + esc(r.periode.start) + ' t/m ' + esc(r.periode.eind) + '</strong> · ' + r.aantalVastloners + ' vastloners · opgehaald ' + esc(r.opgehaald);
     var t = r.totalen, kpi = g('vl-kpi');
-    kpi.innerHTML = '<div class="card cg"><div class="si sig">🏝</div><div><div class="sv">' + t.verlofDagen + '</div><div class="sl">Vakantiedagen</div></div></div><div class="card cw"><div class="si siw">🤒</div><div><div class="sv">' + t.ziekDagen + '</div><div class="sl">Ziektedagen</div></div></div><div class="card" style="border-top:3px solid #c0392b"><div class="si" style="background:#fdecea">⚠</div><div><div class="sv">' + t.wachtdagen + '</div><div class="sl">Wachtdagen</div></div></div><div class="card cd"><div class="si sid">👤</div><div><div class="sv">' + t.metMutatie + '</div><div class="sl">Met mutatie</div></div></div>';
+    kpi.innerHTML = '<div class="card cw"><div class="si siw">🤒</div><div><div class="sv">' + t.ziekDagen + '</div><div class="sl">Ziektedagen</div></div></div><div class="card" style="border-top:3px solid #c0392b"><div class="si" style="background:#fdecea">⚠</div><div><div class="sv">' + t.wachtdagen + '</div><div class="sl">Wachtdagen</div></div></div><div class="card cd"><div class="si sid">👤</div><div><div class="sv">' + t.metMutatie + '</div><div class="sl">Met mutatie</div></div></div>';
     kpi.style.display = 'grid';
     var w = g('vl-waarsch');
     if (r.waarschuwingen.length) { w.innerHTML = '<div class="alert geel" style="margin:0"><strong>⚠ Controleren (' + r.waarschuwingen.length + ')</strong><ul style="margin:8px 0 0;padding-left:18px">' + r.waarschuwingen.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; w.style.display = 'block'; }
@@ -2680,27 +2680,41 @@
       var zp = d.ziekteperiodes.length ? d.ziekteperiodes.map(function (p) { return esc(p.start) + ' t/m ' + esc(p.eind) + ' (' + p.dagen + 'd' + (p.deelDag ? ', deel van de dag' : '') + ')'; }).join('<br>') : '<span class="no-doc">-</span>';
       var wd = d.wachtdagen.length ? d.wachtdagen.map(function (p) { return '<span class="badge br">' + esc(p.datum) + '</span>' + (p.uren ? '<div class="lay-sub">' + p.uren + ' uur</div>' : ''); }).join(' ') : '<span class="no-doc">-</span>';
       var ov = d.overig.length ? d.overig.map(function (p) { return '<strong>' + esc(p.type) + '</strong> (' + esc(p.start) + ', ' + p.dagen + 'd)' + (p.loon ? '<div class="lay-sub">' + esc(p.loon) + '</div>' : ''); }).join('<br>') : '<span class="no-doc">-</span>';
-      return '<tr><td><strong>' + esc(d.naam) + '</strong><div class="lay-sub">' + esc(d.functie) + '</div></td><td><span class="badge boat">' + esc(d.locatie) + '</span></td><td>' + vlCel(d.verlofDagen, d.verlofUren) + '</td><td>' + vlCel(d.ziekDagen, d.ziekUren) + '</td><td style="font-size:.78rem">' + zp + '</td><td>' + wd + '</td><td style="font-size:.78rem">' + ov + '</td></tr>';
+      return '<tr><td><strong>' + esc(d.naam) + '</strong><div class="lay-sub">' + esc(d.functie) + '</div></td><td><span class="badge boat">' + esc(d.locatie) + '</span></td><td>' + vlCel(d.ziekDagen, d.ziekUren) + '</td><td style="font-size:.78rem">' + zp + '</td><td>' + wd + '</td><td style="font-size:.78rem">' + ov + '</td></tr>';
     }).join('');
-    if (!html) html = '<tr><td colspan="7" style="text-align:center;color:#009f4b;padding:36px;font-size:15px">✓ Geen bijzonderheden deze maand</td></tr>';
-    else if (geen > 0) html += '<tr><td colspan="7" style="text-align:center;color:#888078;padding:14px;font-size:12px">' + geen + ' vastloner(s) zonder mutatie deze maand</td></tr>';
+    if (!html) html = '<tr><td colspan="6" style="text-align:center;color:#009f4b;padding:36px;font-size:15px">✓ Geen bijzonderheden deze maand</td></tr>';
+    else if (geen > 0) html += '<tr><td colspan="6" style="text-align:center;color:#888078;padding:14px;font-size:12px">' + geen + ' vastloner(s) zonder mutatie deze maand</td></tr>';
     g('vastl-body').innerHTML = html;
   };
   window.vlKopieer = function () {
     if (!vlData) { toast('Haal eerst een maand op', 'err'); return; }
-    var t = 'Maandmutaties vastloners - ' + vlData.periode.label + '\nPeriode: ' + vlData.periode.start + ' t/m ' + vlData.periode.eind + '\n\n', n = 0;
-    vlData.regels.forEach(function (d) {
-      if (!d.heeftMutatie) return; n++;
-      t += d.naam + ' (' + d.locatie + ')\n';
-      if (d.verlofDagen) t += '  - Vakantie: ' + d.verlofDagen + ' dag(en)' + (d.verlofUren ? ' / ' + d.verlofUren + ' uur' : '') + '\n';
-      if (d.ziekDagen) t += '  - Ziek: ' + d.ziekDagen + ' dag(en)' + (d.ziekUren ? ' / ' + d.ziekUren + ' uur' : '') + '\n';
-      d.ziekteperiodes.forEach(function (p) { t += '      periode ' + p.start + ' t/m ' + p.eind + '\n'; });
-      d.wachtdagen.forEach(function (p) { t += '  - WACHTDAG: ' + p.datum + (p.uren ? ' (' + p.uren + ' uur)' : '') + '\n'; });
-      d.overig.forEach(function (p) { t += '  - ' + p.type + ': ' + p.start + ' (' + p.dagen + ' dag(en))' + (p.loon ? ' - ' + p.loon : '') + '\n'; });
-      t += '\n';
-    });
-    if (!n) t += 'Geen bijzonderheden deze maand.\n';
-    navigator.clipboard.writeText(t).then(function () { toast('Overzicht gekopieerd', 'ok'); }, function () { toast('Kopiëren mislukt', 'err'); });
+    var rows = vlData.regels.filter(function (d) { return d.heeftMutatie; });
+    var kop = 'Maandmutaties vastloners ' + vlData.periode.label + ' (' + vlData.periode.start + ' t/m ' + vlData.periode.eind + ')';
+    var per = function (p) { return p.start + (p.eind !== p.start ? ' t/m ' + p.eind : ''); };
+    var plain = kop + '\n\n', html;
+    if (!rows.length) { plain += 'Geen bijzonderheden deze maand.\n'; html = '<p>' + esc(kop) + '</p><p>Geen bijzonderheden deze maand.</p>'; }
+    else {
+      var td = 'style="border:1px solid #bbb;padding:6px 10px;vertical-align:top;font:13px Arial,sans-serif"', th = 'style="border:1px solid #bbb;padding:6px 10px;background:#eee;text-align:left;font:bold 13px Arial,sans-serif"';
+      html = '<p style="font:13px Arial,sans-serif"><strong>' + esc(kop) + '</strong></p><table style="border-collapse:collapse"><thead><tr><th ' + th + '>Medewerker</th><th ' + th + '>Ziek</th><th ' + th + '>Wachtdag</th><th ' + th + '>Overig</th></tr></thead><tbody>';
+      rows.forEach(function (d) {
+        var ziek = d.ziekDagen ? [d.ziekDagen + ' dag(en)' + (d.ziekUren ? ' / ' + d.ziekUren + ' uur' : '') + (d.ziekteperiodes.length ? ': ' + d.ziekteperiodes.map(per).join(', ') : '')] : [];
+        var wacht = d.wachtdagen.map(function (w) { return w.datum + (w.uren ? ' (' + w.uren + ' uur)' : ''); });
+        var ov = d.overig.map(function (p) { return p.type + ': ' + per(p) + ' (' + p.dagen + ' dag(en))' + (p.loon ? ' - ' + p.loon : ''); });
+        var naam = d.naam + (d.locatie && d.locatie !== '-' ? ' (' + d.locatie + ')' : '');
+        var cel = function (a) { return a.length ? a.map(esc).join('<br>') : '-'; };
+        html += '<tr><td ' + td + '><strong>' + esc(naam) + '</strong></td><td ' + td + '>' + cel(ziek) + '</td><td ' + td + '>' + cel(wacht) + '</td><td ' + td + '>' + cel(ov) + '</td></tr>';
+        plain += naam + '\n';
+        if (ziek.length) plain += '  Ziek: ' + ziek[0] + '\n';
+        if (wacht.length) plain += '  Wachtdag: ' + wacht.join(', ') + '\n';
+        ov.forEach(function (x) { plain += '  ' + x + '\n'; });
+        plain += '\n';
+      });
+      html += '</tbody></table>';
+    }
+    var klaar = function () { toast('Overzicht gekopieerd', 'ok'); }, mis = function () { toast('Kopiëren mislukt', 'err'); };
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]).then(klaar, function () { navigator.clipboard.writeText(plain).then(klaar, mis); });
+    } else navigator.clipboard.writeText(plain).then(klaar, mis);
   };
 
   // ---------- Loonadministratie (v0.56.0): 6e uren + ziektecontrole uurloners, 18e mutaties + uitdienst vastloners ----------
@@ -2802,7 +2816,7 @@
     var t = r.vastloners.totalen, ud = r.uitdienst;
     st.innerHTML = 'Periode <strong>' + esc(r.periode.start) + ' t/m ' + esc(r.periode.eind) + '</strong> · ' + r.vastloners.aantal + ' vastloners · opgehaald ' + esc(r.opgehaald);
     var kpi = g('la-m-kpi');
-    kpi.innerHTML = '<div class="card cg"><div class="si sig">🏝</div><div><div class="sv">' + t.verlofDagen + '</div><div class="sl">Vakantiedagen</div></div></div><div class="card cw"><div class="si siw">🤒</div><div><div class="sv">' + t.ziekDagen + '</div><div class="sl">Ziektedagen</div></div></div><div class="card" style="border-top:3px solid #c0392b"><div class="si" style="background:#fdecea">⚠</div><div><div class="sv">' + t.wachtdagen + '</div><div class="sl">Wachtdagen</div></div></div><div class="card cd"><div class="si sid">🚪</div><div><div class="sv">' + ud.uitdienst.length + '</div><div class="sl">Uit dienst</div></div></div>';
+    kpi.innerHTML = '<div class="card cw"><div class="si siw">🤒</div><div><div class="sv">' + t.ziekDagen + '</div><div class="sl">Ziektedagen</div></div></div><div class="card" style="border-top:3px solid #c0392b"><div class="si" style="background:#fdecea">⚠</div><div><div class="sv">' + t.wachtdagen + '</div><div class="sl">Wachtdagen</div></div></div><div class="card cd"><div class="si sid">🚪</div><div><div class="sv">' + ud.uitdienst.length + '</div><div class="sl">Uit dienst</div></div></div>';
     kpi.style.display = 'grid';
     var alle = (r.vastloners.waarschuwingen || []).map(function (x) { return { ernst: 'oranje', tekst: x }; }).concat(r.ziekteVast || [], ud.controle || []);
     var w = g('la-m-waarsch');

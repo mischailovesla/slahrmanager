@@ -281,7 +281,6 @@ function bouwMutatieMail(vl, ud, afzender) {
   if (!metMutatie.length) regels.push('Geen mutaties in deze periode.');
   for (const r of metMutatie) {
     regels.push(r.naam + (r.locatie && r.locatie !== '-' ? ' (' + r.locatie + ')' : ''));
-    if (r.verlofDagen) regels.push('  - Vakantie: ' + r.verlofDagen + ' dag(en)' + (r.verlofUren ? ' / ' + uurTekst(r.verlofUren) + ' uur' : '') + ' — ' + r.verlofRegels.map(x => x.start + (x.eind !== x.start ? ' t/m ' + x.eind : '')).join(', '));
     if (r.ziekDagen) regels.push('  - Ziek: ' + r.ziekDagen + ' dag(en)' + (r.ziekUren ? ' / ' + uurTekst(r.ziekUren) + ' uur' : '') + ' — ' + r.ziekteperiodes.map(x => x.start + (x.eind !== x.start ? ' t/m ' + x.eind : '')).join(', '));
     r.overig.forEach(o => regels.push('  - ' + o.type + ': ' + o.start + (o.eind !== o.start ? ' t/m ' + o.eind : '') + ' (' + o.dagen + ' dag(en))' + (o.loon ? ' — ' + o.loon : '')));
   }
