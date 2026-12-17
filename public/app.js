@@ -2664,7 +2664,7 @@
   })();
   function vlCel(d, u) { if (!d && !u) return '<span class="no-doc">-</span>'; return '<strong>' + d + '</strong> dag' + (d === 1 ? '' : 'en') + (u ? '<div class="lay-sub">' + u + ' uur</div>' : ''); }
   window.vlLaad = async function () {
-    var st = g('vl-status'); st.innerHTML = 'Gegevens ophalen uit Shiftbase…'; g('vl-body').innerHTML = ''; g('vl-kpi').style.display = 'none'; g('vl-waarsch').style.display = 'none';
+    var st = g('vl-status'); st.innerHTML = 'Gegevens ophalen uit Shiftbase…'; g('vastl-body').innerHTML = ''; g('vl-kpi').style.display = 'none'; g('vl-waarsch').style.display = 'none';
     var r = await api('/api/vastloners?jaar=' + g('vl-jaar').value + '&maand=' + g('vl-maand').value);
     if (!r.success) { st.innerHTML = '<span style="color:#c0392b">' + esc(r.bericht) + '</span>'; return; }
     vlData = r;
@@ -2684,7 +2684,7 @@
     }).join('');
     if (!html) html = '<tr><td colspan="7" style="text-align:center;color:#009f4b;padding:36px;font-size:15px">✓ Geen bijzonderheden deze maand</td></tr>';
     else if (geen > 0) html += '<tr><td colspan="7" style="text-align:center;color:#888078;padding:14px;font-size:12px">' + geen + ' vastloner(s) zonder mutatie deze maand</td></tr>';
-    g('vl-body').innerHTML = html;
+    g('vastl-body').innerHTML = html;
   };
   window.vlKopieer = function () {
     if (!vlData) { toast('Haal eerst een maand op', 'err'); return; }

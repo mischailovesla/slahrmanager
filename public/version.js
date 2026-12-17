@@ -2,6 +2,9 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.5', datum: '17-12-2026', titel: 'Vastloners: de namen worden weer getoond', punten: [
+    'In het tabblad <b>Vastloners</b> bleef de tabel leeg, ook als er mutaties waren: de rijen kwamen per ongeluk in het scherm van <b>Contractverlenging</b> terecht (dubbele naam in de pagina). Dat is opgelost; de medewerkers met een mutatie staan weer onder de tegels.'
+  ] },
   { nummer: '0.67.4', datum: '17-12-2026', titel: 'Vastloners: Gesloten winkel geeft geen waarschuwing meer', punten: [
     'Het nieuwe verloftype <b>Gesloten winkel</b> uit Shiftbase gaf bij de vastloners de melding <b>niet ingedeeld</b>. Het wordt nu herkend op naam en genegeerd: de uren worden gewoon doorbetaald, dus er komt geen mutatie en niets naar de salarisadministratie.'
   ] },
