@@ -195,7 +195,15 @@ function actueelDoc(dl, ref, verzenddatum) {
   const verz = m[3] + '-' + m[2] + '-' + m[1] + ' ' + (m[4] || '00') + ':' + (m[5] || '00');
   return upl >= verz ? ref : '';
 }
-function zoekDoc(dl, naam, email) { const em = String(email || '').trim().toLowerCase(); if (em && dl.byEmail[em]) return dl.byEmail[em]; const n = normNaam(naam); return (n && dl.byNaam[n]) || null; }
+// v0.67.8: e-mail gaat voor, maar wat daar ontbreekt wordt aangevuld op naam. Een loonheffing-upload van vóór het indiensttredingsformulier
+// heeft nog geen e-mail (hr_uploads.email = null); vond de e-mail alleen het indienstformulier, dan gold de loonheffing als 'ontbreekt'.
+function zoekDoc(dl, naam, email) {
+  const em = String(email || '').trim().toLowerCase(), n = normNaam(naam);
+  const a = em ? dl.byEmail[em] : null, b = n ? dl.byNaam[n] : null;
+  if (!a) return b || null;
+  if (!b || typeof a !== 'object' || typeof b !== 'object') return a;
+  const uit = Object.assign({}, a); Object.keys(b).forEach(k => { if (!uit[k]) uit[k] = b[k]; }); return uit;
+}
 
 // ---- Lijsten (zelfde vorm als sheets.js) ------------------------------------
 async function getLoonheffing(metArchief) {
@@ -375,6 +383,6 @@ async function koppelMedewerkers(medewerkers) {
 }
 
 async function zetUitstroomreden(rij, reden) { return zetCel(SHEETS.ontslag.id, null, rij, 17, reden || ''); }
-module.exports = { zetUitstroomreden, getOproepaanbod, logOproepaanbod, zetOproepReactie, koppelMedewerkers, jwt, eersteTabNaam, getNotities, voegNotitieToe, getArchief, herstelUitArchief, leesRuw, getKorting, logKorting, syncKortingUploads, zetSalarisStempel, zorgTab, leesTab, logRij, getWaarschuwingen, logWaarschuwing, getBeschikbaarheid, logBeschikbaarheid, logSommatie, logOverplaatsing, getLoonheffing, getOntslag, getSommatie, getOverplaatsing, getOnboarding, getExtraTabs, getBrieven, logBrief, zorgBrievenTab, lees, zetCel, leesCel, archiveerRij, vergeetCache, KLEUR, vindLoonRij, eersteLegeLoonRij, vindOntslagRij, eersteLegeOntslagRij,
+module.exports = { zoekDoc, zetUitstroomreden, getOproepaanbod, logOproepaanbod, zetOproepReactie, koppelMedewerkers, jwt, eersteTabNaam, getNotities, voegNotitieToe, getArchief, herstelUitArchief, leesRuw, getKorting, logKorting, syncKortingUploads, zetSalarisStempel, zorgTab, leesTab, logRij, getWaarschuwingen, logWaarschuwing, getBeschikbaarheid, logBeschikbaarheid, logSommatie, logOverplaatsing, getLoonheffing, getOntslag, getSommatie, getOverplaatsing, getOnboarding, getExtraTabs, getBrieven, logBrief, zorgBrievenTab, lees, zetCel, leesCel, archiveerRij, vergeetCache, KLEUR, vindLoonRij, eersteLegeLoonRij, vindOntslagRij, eersteLegeOntslagRij,
   // intern, voor import/export
   _intern: { alles, upsert, naarRecord, naarArr, sheetWeergave, volgendeRij } };
