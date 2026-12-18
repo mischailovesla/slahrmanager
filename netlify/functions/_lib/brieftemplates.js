@@ -194,6 +194,30 @@ SLA HR Team
 
 Signed for receipt:  ____________________________     Date:  ____________`;
 
+// v0.67.8: aanzegging 'niet verlengen' op verzoek van de medewerker. Zelfde wettelijke aanzegging (art. 7:668 BW), maar de tekst zegt
+// dat het niet-verlengen op haar eigen verzoek is (geen 'bedrijfseconomische overwegingen') en belooft niets over WW.
+function wijzig(sjabloon, paren) {
+  let s = sjabloon;
+  paren.forEach(([oud, nieuw]) => { if (s.split(oud).length !== 2) throw new Error('Aanzegging-variant: tekst niet gevonden of niet uniek: ' + oud.slice(0, 50)); s = s.replace(oud, () => nieuw); });
+  return s;
+}
+const AANZEGGING_VERZOEK_NL = wijzig(AANZEGGING_NL, [
+  ['Met deze brief informeren wij je formeel dat jouw arbeidsovereenkomst voor bepaalde tijd met **{{BV}}** op **{{Einddatum}}** van rechtswege eindigt. De overeenkomst wordt na deze datum **niet verlengd**.',
+   'Je hebt aangegeven jouw arbeidsovereenkomst voor bepaalde tijd te willen uitwerken en niet te willen verlengen. Op jouw verzoek bevestigen wij met deze brief formeel dat jouw arbeidsovereenkomst met **{{BV}}** op **{{Einddatum}}** van rechtswege eindigt. De overeenkomst wordt na deze datum **niet verlengd**.'],
+  ['Deze beslissing is genomen op basis van bedrijfseconomische en/of organisatorische overwegingen en staat los van jouw functioneren persoonlijk. We waarderen jouw inzet gedurende de afgelopen periode.',
+   'Het niet voortzetten van de overeenkomst gebeurt dus op jouw eigen verzoek. We waarderen jouw inzet gedurende de afgelopen periode.'],
+  ['**WW-uitkering**\n\nVoor informatie over een eventuele WW-uitkering verwijzen wij je naar het UWV. Het advies is om uiterlijk één week na jouw laatste werkdag een uitkering aan te vragen via werk.nl. Een afschrift van deze brief kun je gebruiken als bewijsstuk.',
+   '**Na afloop van het contract**\n\nHeb je vragen over wat het einde van jouw dienstverband voor jou betekent, bijvoorbeeld over een uitkering? Neem dan contact op met het UWV (werk.nl). Een afschrift van deze brief kun je daarbij gebruiken.']
+]);
+const AANZEGGING_VERZOEK_EN = wijzig(AANZEGGING_EN, [
+  ['By means of this letter we formally inform you that your fixed-term employment agreement with **{{BV}}** will end by operation of law on **{{Einddatum}}**. The agreement **will not be renewed** after this date.',
+   'You have told us that you wish to complete your fixed-term employment agreement and not to renew it. At your request, we hereby formally confirm that your employment agreement with **{{BV}}** will end by operation of law on **{{Einddatum}}**. The agreement **will not be renewed** after this date.'],
+  ['This decision has been made on the basis of business and/or organisational considerations and is not a reflection on your personal performance. We appreciate your contribution over the past period.',
+   'The agreement is therefore not being continued at your own request. We appreciate your contribution over the past period.'],
+  ['**Unemployment benefit (WW)**\n\nFor information about a possible unemployment benefit (WW-uitkering) we refer you to the UWV. We recommend applying for the benefit no later than one week after your last working day via werk.nl. A copy of this letter can be used as supporting evidence. Please note that UWV communication is primarily in Dutch.',
+   '**After your contract ends**\n\nIf you have questions about what the end of your employment means for you, for example regarding any benefits, please contact the UWV (werk.nl). You may use a copy of this letter for that purpose. Please note that UWV communication is primarily in Dutch.']
+]);
+
 function vul(sjabloon, v) {
   let s = sjabloon;
   Object.keys(v).forEach(k => { s = s.split(k).join(String(v[k] == null ? '' : v[k])); });
@@ -820,5 +844,5 @@ function ondertekenaar(tekst, a) {
   return t.replace(/(Met vriendelijke groet,|Kind regards,)\n\n/, '$1\n\n{{HANDTEKENING}}\n' + blok + '\n'); // overplaatsing / standplaats
 }
 
-module.exports = { ondertekenaar, ONTSLAG, ONTSLAG_EN, AANZEGGING_NL, AANZEGGING_EN, OVERPL_NL, OVERPL_EN, STANDPL_NL, STANDPL_EN,
+module.exports = { ondertekenaar, ONTSLAG, ONTSLAG_EN, AANZEGGING_NL, AANZEGGING_EN, AANZEGGING_VERZOEK_NL, AANZEGGING_VERZOEK_EN, OVERPL_NL, OVERPL_EN, STANDPL_NL, STANDPL_EN,
   PROEFTIJD_WG_NL, PROEFTIJD_WG_EN, PROEFTIJD_WN_NL, PROEFTIJD_WN_EN, WRS_NL, WRS_EN, BESCHIKB_NL, BESCHIKB_EN, OOSV, OOSV_WEDERHOOR, OPROEP_NL, OPROEP_EN, vul, handtekening };

@@ -71,7 +71,7 @@ exports.handler = beveiligd('ontslag-mail', async (event, g) => {
   if (isProef && !einddatum) throw new Error('Vul de einddatum in.');
   const proefLabel = isWG ? (isEN ? 'Probation termination (EN)' : 'Proeftijdontslag') : (isEN ? 'Confirmation resignation probation (EN)' : 'Bevestiging ontslagname proeftijd');
   const maakPdf = async () => {
-    const sjabloon = tpl.type === 'aanzegging' ? (isEN ? B.AANZEGGING_EN : B.AANZEGGING_NL)
+    const sjabloon = tpl.type === 'aanzegging' ? (tpl.variant === 'verzoek' ? (isEN ? B.AANZEGGING_VERZOEK_EN : B.AANZEGGING_VERZOEK_NL) : (isEN ? B.AANZEGGING_EN : B.AANZEGGING_NL))
       : isProef ? (isWG ? (isEN ? B.PROEFTIJD_WG_EN : B.PROEFTIJD_WG_NL) : (isEN ? B.PROEFTIJD_WN_EN : B.PROEFTIJD_WN_NL))
       : (isEN ? B.ONTSLAG_EN : B.ONTSLAG);
     const tekst = B.vul(sjabloon, { '{{Naam}}': naam, '{{Adres}}': adres, '{{DatumOpzegging}}': datumOpzegging, '{{Einddatum}}': einddatum, '{{BV}}': bv, '{{HuidigeDatum}}': briefDatum(isEN), '{{EXITLINK}}': exitAan ? exitLink : '{{EXITLINK}}', '{{EXITMELDING}}': exitAan ? '' : '{{EXITMELDING}}' });
