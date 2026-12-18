@@ -108,4 +108,22 @@ async function geefAkkoord(r, soort, door) {
   await require('./auth').logActie({ door, actie: 'wijzig', bron: 'loonheffing', veld: 'indienst-controle', rij: r.rij, naam: r.naam, nieuw: 'akkoord: ' + soort, details: 'Controle indiensttredingsformulier goedgekeurd: ' + soort });
   return { bericht: 'Akkoord vastgelegd voor ' + r.naam + '.' };
 }
-module.exports = { controleerMet, controleer, laadFormulieren, blokkeert, geefAkkoord };
+// v0.67.8: mag deze persoon volgens het ingevulde indienstformulier bij SLA werken? Voor Contract op maat (en later de contractwizard).
+// Geeft alleen harde "nee"-signalen terug (arbeid niet toegestaan, TWV nodig, verblijfsdocument verlopen); leeg = geen bezwaar gevonden
+// of (nog) geen formulier. 'bekend' zegt of er een formulier is gevonden, zodat de aanroeper dat kan melden.
+const HARD = ['wav-niet', 'wav-twv', 'wav-verlopen'];
+function verblijfBlokkadeUit(formulieren, naam, email, nu) {
+  nu = nu || new Date(); const em = String(email || '').trim().toLowerCase(), nn = normNaam(naam);
+  const refs = Object.keys(formulieren || {});   // nieuwste eerst (zie laadFormulieren)
+  const ref = refs.find(k => { const f = formulieren[k], g = f && f.gegevens; return g && em && String(g.email || '').trim().toLowerCase() === em; })
+    || refs.find(k => { const f = formulieren[k]; return f && f.gegevens && normNaam(f.naam) === nn; });
+  if (!ref) return { bekend: false, redenen: [] };
+  const g = formulieren[ref].gegevens, s = [];
+  if (g.nationaliteit && g.euer === false) verblijfSignalen(g, (soort, ernst, label, tekst) => s.push({ soort, label, tekst }), nu);
+  return { bekend: true, redenen: s.filter(x => HARD.includes(x.soort)) };
+}
+async function verblijfBlokkade(naam, email) {
+  try { return verblijfBlokkadeUit(await laadFormulieren(), naam, email, new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' }))); }
+  catch (e) { console.warn('verblijfBlokkade:', e.message); return { bekend: false, redenen: [], fout: true }; }
+}
+module.exports = { controleerMet, controleer, laadFormulieren, blokkeert, geefAkkoord, verblijfBlokkade, verblijfBlokkadeUit };

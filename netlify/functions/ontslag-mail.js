@@ -47,7 +47,17 @@ exports.handler = beveiligd('ontslag-mail', async (event, g) => {
   const isEN = tpl.taal === 'EN';
   const naam = String(p.naam || '').trim();
   const to = String(p.to || '').trim();
-  const bv = String(p.bv || '').trim() || C.BEDRIJFSNAAM;
+  // v0.67.8: BV leeg (naam handmatig getypt)? Dan de BV van de winkel in Shiftbase (op e-mail, anders naam); pas daarna de algemene naam 'SLA'.
+  let bv = String(p.bv || '').trim();
+  if (!bv) {
+    try {
+      const sbm = await require('./_lib/shiftbase').getMedewerkers();
+      const nn = require('./_lib/util').normNaam, em = to.toLowerCase();
+      const m = (sbm || []).find(x => em && String(x.email || '').trim().toLowerCase() === em) || (sbm || []).find(x => naam && nn(x.naam) === nn(naam));
+      if (m && m.winkelBv) bv = m.winkelBv;
+    } catch (e) { /* Shiftbase onbereikbaar: val terug op SLA */ }
+  }
+  bv = bv || C.BEDRIJFSNAAM;
   const adres = String(p.adres || '').trim();
   const datumOpzegging = String(p.datumOpzegging || '').trim();
   const einddatum = String(p.einddatum || '').trim();

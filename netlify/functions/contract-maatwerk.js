@@ -68,7 +68,14 @@ exports.handler = beveiligd('contract-maatwerk', async (event, g) => {
     if (!png) throw new Error('Er is geen handtekening beschikbaar van de gekozen ondertekenaar. Kies iemand anders, of zet "Niet digitaal" aan en teken op papier. Eigen handtekening instellen kan via Mijn handtekening.');
   }
   const b = CM.bouw(p);
-  if (actie === 'controle') return { fouten: b.fouten, let_op: b.let_op, samenvatting: b.samenvatting };
+  // v0.67.8: Wet arbeid vreemdelingen. Staat in het indienstformulier dat deze persoon niet (zonder TWV) mag werken, dan geen contract.
+  const vb = await require('./_lib/indienstcontrole').verblijfBlokkade(b.c.naam, p.email);
+  const vbTekst = vb.redenen.map(x => x.label + ' - ' + x.tekst).join(' | ');
+  if (actie === 'controle') {
+    const lo = (b.let_op || []).slice();
+    if (vb.redenen.length) lo.unshift('NIET VERSTUREN: ' + vbTekst);
+    return { fouten: b.fouten, let_op: lo, samenvatting: b.samenvatting, verblijfBlokkade: vb.redenen.length > 0 };
+  }
   if (b.fouten.length) throw new Error(b.fouten.join(' '));
   const pdf = await P.maakOpgemaakteBrief(b.tekst, { titel: b.titel, handtekening: png });
   const bestandsnaam = 'Arbeidsovereenkomst_' + D.veiligeNaam(b.c.naam) + '.pdf';
@@ -80,6 +87,11 @@ exports.handler = beveiligd('contract-maatwerk', async (event, g) => {
 
   const to = String(p.email || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error('Vul een geldig e-mailadres van de medewerker in.');
+  const forceer = String(p.verblijfReden || '').trim();
+  if (vb.redenen.length) {
+    if (forceer.length < 10) throw new Error('Niet versturen: volgens het indienstformulier van ' + b.c.naam + ' mag deze medewerker niet (zonder tewerkstellingsvergunning) bij SLA werken. ' + vbTekst + ' Klopt dat niet? Laat het formulier retour sturen. Wil je toch versturen, vul dan een reden in (minimaal 10 tekens); die komt in het logboek.');
+    await logActie({ door: g.email, actie: 'wijzig', bron: 'contract-maatwerk', veld: 'verblijf-blokkade-genegeerd', naam: b.c.naam, nieuw: forceer.slice(0, 200), details: 'Contract verstuurd ondanks verblijfssignaal: ' + vbTekst });
+  }
   const link = require('./_lib/uploads').uploadLink('contract', b.c.naam);
   const subject = 'Je arbeidsovereenkomst bij ' + b.c.bv + ' - graag ondertekenen';
   const resendId = await M.verstuur({ to, subject, text: mailPlain(b.c.naam, b.c.functie, b.c.bv, link), html: mailHtml(b.c.naam, b.c.functie, b.c.bv, link),

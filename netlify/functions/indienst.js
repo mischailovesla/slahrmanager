@@ -52,6 +52,8 @@ exports.handler = async (event) => {
         const ret = await I.retourVoor(tok.n).catch(() => null), nieuwNodig = !!(ret && (ret.velden || []).includes('verblijf')); // HR vroeg om een nieuwe foto
         if (!nieuwNodig && !verblijfBestanden.some(b => b.key === 'verblijf')) { const oud = await I.vorigVerblijf(tok.n).catch(() => null); if (oud) verblijfBestanden = oud; }
         if (!verblijfBestanden.some(b => b.key === 'verblijf')) { await I.logFouten(tok.n, ['verblijfVoor'], 'server'); return json(200, { success: false, fouten: { verblijfVoor: 'leeg' }, bericht: 'Upload een foto van je verblijfsdocument.' }); }
+        // v0.67.8: bij een verblijfsvergunning staat de arbeidsaantekening op de achterkant: die foto is ook server-side verplicht
+        if (v.schoon.verblijf && v.schoon.verblijf.type === 'vergunning' && !verblijfBestanden.some(b => b.key === 'verblijf2')) { await I.logFouten(tok.n, ['verblijfAchter'], 'server'); return json(200, { success: false, fouten: { verblijfAchter: 'leeg' }, bericht: 'Upload ook een foto van de achterkant van je verblijfsdocument.' }); }
       }
       const ip = (event.headers || {})['x-nf-client-connection-ip'] || (event.headers || {})['client-ip'] || null;
       const r = await I.opslaan(tok, v.schoon, { ip, verblijfBestanden });

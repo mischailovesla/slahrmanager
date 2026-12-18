@@ -745,7 +745,7 @@
   function wvToon(r) {
     var h = '';
     if (r.fouten && r.fouten.length) h += '<div class="alert rood" style="margin:0 0 8px"><strong>Nog niet compleet:</strong><br>' + r.fouten.map(esc).join('<br>') + '</div>';
-    if (r.let_op && r.let_op.length) h += '<div class="alert geel" style="margin:0 0 8px"><strong>Let op:</strong><br>' + r.let_op.map(esc).join('<br>') + '</div>';
+    if (r.let_op && r.let_op.length) h += '<div class="alert ' + (r.verblijfBlokkade ? 'rood' : 'geel') + '" style="margin:0 0 8px"><strong>Let op:</strong><br>' + r.let_op.map(esc).join('<br>') + '</div>';
     if (r.handtekening === false) h += '<div class="alert geel" style="margin:0 0 8px">Je hebt nog geen handtekening ingesteld (Mijn handtekening). De PDF heeft dan ruimte om te printen en met de hand te tekenen.</div>';
     if (r.voorbeeld && !(r.fouten && r.fouten.length)) h += '<div class="lay-sub" style="margin:6px 0 4px">Zo komt de tekst in de PDF:</div><pre style="white-space:pre-wrap;font:12px/1.5 inherit;background:#f7f5f1;border:1px solid var(--lijn);border-radius:8px;padding:12px 14px;margin:0">' + esc(r.voorbeeld.replace(/\*\*/g, '')) + '</pre>';
     g('wv-check').innerHTML = h;
@@ -4870,6 +4870,12 @@
     if (!c.success) { toast(c.bericht, 'err'); return; }
     cmToonCheck(c);
     if (c.fouten.length) { toast('Het contract is nog niet compleet', 'err'); return; }
+    // v0.67.8: verblijfsdocument zegt dat werken niet mag: standaard niet versturen; alleen met een reden (komt in het logboek)
+    if (c.verblijfBlokkade) {
+      var vr = prompt('NIET VERSTUREN\n\n' + (c.let_op[0] || '').replace(/^NIET VERSTUREN: /, '') + '\n\nKlopt het formulier niet? Annuleer en stuur het indienstformulier retour.\nWil je het contract toch versturen? Vul hier de reden in (minimaal 10 tekens, komt in het logboek):');
+      if (!vr || vr.trim().length < 10) { toast('Contract niet verstuurd', 'err'); return; }
+      p.verblijfReden = vr.trim();
+    }
     if (!confirm('Contract versturen naar ' + p.email + '?\n\n' + c.samenvatting + (c.let_op.length ? '\n\nLet op:\n- ' + c.let_op.join('\n- ') : '') + '\n\nBekijk bij twijfel eerst de PDF.')) return;
     var b = g('cm-sbtn'); b.disabled = true; b.textContent = 'Versturen…';
     var r = await api('/api/contract-maatwerk', Object.assign(p, { actie: 'versturen' }));
