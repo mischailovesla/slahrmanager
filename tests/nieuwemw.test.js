@@ -124,4 +124,14 @@ assert.strictEqual(vs({ status: 'klaar_voor_rooster', id_origineel_gezien_op: 'x
 assert.strictEqual(NC.urenUit('32,5'), '32.5'); assert.throws(() => NC.urenUit('')); assert.throws(() => NC.urenUit('0')); assert.throws(() => NC.urenUit('60')); assert.throws(() => NC.urenUit('abc'));
 f = NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-01', vorm: 'vaste_uren', duur: 'bepaald', uren: NC.urenUit('32') }), gv, { bedrag: '3200' }); b = CM.bouw(f.p);
 assert.ok(/2\.694,74/.test(b.tekst) && /2\.694,74/.test(b.samenvatting), b.samenvatting);
+// v0.68.3: warme mails; andere documenten blijven zakelijk
+assert.ok(/Wat leuk dat je/.test(mn.text) && /Mischa\nnamens het hele SLA-team/.test(mn.text) && !/SLA HR Team/.test(mn.html)); assert.ok(/SLA HR Team/.test(me.text) && !/Mischa/.test(me.text));
+const OT = require('../netlify/functions/_lib/ondertekening'), od = { titel: 'Arbeidsovereenkomst Sla maker - Lisa Jansen', naam: 'Lisa Jansen' };
+let om = OT.bevestigingMail(od, '22-12-2026, 13:50', 'abc', false, { voornaam: 'Lisa', taal: 'NL', winkel: 'Zuidas', start: '2027-01-04' });
+assert.ok(/fijne samenwerking/.test(om.text) && /maandag 4 januari, in Zuidas/.test(om.text) && /Mischa/.test(om.html) && /abc/.test(om.html) && /Welkom in het team/.test(om.subject), om.text);
+om = OT.bevestigingMail(od, 'x', 'abc', false, { voornaam: 'Lisa', taal: 'EN', winkel: 'Zuidas', start: '' }); assert.ok(/Welcome to the team/.test(om.text) && !/start date/.test(om.text));
+om = OT.bevestigingMail({ titel: 'Ontslagbevestiging', naam: 'Lisa Jansen' }, 'x', 'abc', false, null); assert.ok(!/welkom|Mischa|succes/i.test(om.text) && om.subject === 'Ondertekend: Ontslagbevestiging');
+assert.ok(/Ymke en Nynke\nnamens/.test(N.uitnodigingMail(r, 'x', 'Ymke en Nynke').text) || /Ymke en Nynke\non behalf/.test(N.uitnodigingMail(r, 'x', 'Ymke en Nynke').text));
+assert.ok(/<strong>Ymke<\/strong>/.test(OT.bevestigingMail(od, 'x', 'abc', false, { voornaam: 'Lisa', taal: 'NL' }, 'Ymke').html));
+assert.strictEqual(N.afzenderOk('  Ymke  en Nynke '), 'Ymke en Nynke'); ['', 'a', '<b>x</b>', 'x'.repeat(61)].forEach(x => assert.throws(() => N.afzenderOk(x)));
 console.log('nieuwemw tests OK');

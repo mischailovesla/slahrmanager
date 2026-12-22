@@ -2,6 +2,11 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.68.3', datum: '22-12-2026', titel: 'Nieuwe medewerker: warmere mails', punten: [
+    'De <b>welkomstmail</b> en de <b>mail na het tekenen</b> van het contract zijn enthousiaster en persoonlijker, met een naam eronder in plaats van "SLA HR Team".',
+    'Die naam pas je zelf aan via <b>Mails namens</b> rechtsboven in de tab <b>Nieuwe medewerker</b>, bijvoorbeeld bij vakantie of als iemand anders de HR-taken overneemt.',
+    'Alleen voor nieuwe medewerkers. Verlengingen, waarschuwingen, ontslagbevestigingen en andere documenten houden de zakelijke bevestiging.'
+  ] },
   { nummer: '0.68.2', datum: '22-12-2026', titel: 'Proeftijd op de juiste dag, personeelsnummers in één regel', punten: [
     'De einddatum van de <b>proeftijd</b> stond één dag te laat. Bij een start op 4 januari en één maand proeftijd staat er nu 3 februari: de laatste dag waarop stoppen in de proeftijd kan. Dit geldt voor taken, mails, het Overzicht en de winkelmail.',
     'Ontbrekende <b>personeelsnummers</b> staan als één regel onder <b>Instroom</b>. Met <b>Toon</b> zie je de namen, met <b>Kopieer lijst</b> plak je ze zo in een mail aan Mahdia.'

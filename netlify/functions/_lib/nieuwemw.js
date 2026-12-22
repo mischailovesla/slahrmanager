@@ -86,7 +86,8 @@ const F = 'font-family:Arial,sans-serif;', P14 = F + 'font-size:14px;color:#333d
 const TXT = {
   NL: {
     uitSub: 'Welkom bij SLA', uitOnderwerp: 'Welkom bij SLA: maak je dossier compleet', herOnderwerp: 'Herinnering: maak je SLA-dossier compleet',
-    hallo: 'Beste', intro: n => 'Fijn dat je bij ons komt werken' + (n ? ' in <strong>' + n + '</strong>' : '') + '! Voordat je kunt beginnen hebben we een paar dingen van je nodig. Dat kost zo’n 10 minuten.',
+    hallo: 'Beste', welkom: n => 'Wat leuk dat je bij ons komt werken' + (n ? ' in <strong>' + n + '</strong>' : '') + '! We hebben er zin in om je te leren kennen.', intro: 'Om je goed te laten starten, hebben we eerst een paar dingen van je nodig. Dat kost zo’n 10 minuten.',
+    hoi: 'Hoi', slot: 'Loop je ergens tegenaan of ben je ergens benieuwd naar? Mail gerust naar', tot: 'Tot snel!', persoon: 'namens het hele SLA-team',
     herIntro: 'We hebben je gegevens nog niet helemaal binnen. Wil je het vandaag afronden? Dat kost zo’n 10 minuten.',
     stappen: 'Wat je gaat doen', s1: 'Je persoonsgegevens invullen (adres, BSN, IBAN)', s2: 'Een foto of scan van je identiteitsbewijs uploaden (paspoort of ID-kaart, voor- en achterkant)', s3: 'Je loonheffingsverklaring invullen en ondertekenen',
     klaarleg: 'Leg je identiteitsbewijs en je bankpas alvast klaar. Een rijbewijs is niet geldig voor dit doel.', knop: 'Starten', vragen: 'Vragen? Mail ons gerust op', groet: 'Hartelijke groet,', team: 'SLA HR Team',
@@ -94,7 +95,8 @@ const TXT = {
   },
   EN: {
     uitSub: 'Welcome to SLA', uitOnderwerp: 'Welcome to SLA: complete your file', herOnderwerp: 'Reminder: complete your SLA file',
-    hallo: 'Dear', intro: n => 'We are glad you are joining us' + (n ? ' at <strong>' + n + '</strong>' : '') + '! Before you can start we need a few things from you. It takes about 10 minutes.',
+    hallo: 'Dear', welkom: n => 'How great that you are joining us' + (n ? ' at <strong>' + n + '</strong>' : '') + '! We are looking forward to meeting you.', intro: 'To get you off to a good start, we need a few things from you first. It takes about 10 minutes.',
+    hoi: 'Hi', slot: 'Are you stuck, or is there anything you would like to know? Just email', tot: 'See you soon!', persoon: 'on behalf of the whole SLA team',
     herIntro: 'We have not received all your details yet. Could you finish this today? It takes about 10 minutes.',
     stappen: 'What you will do', s1: 'Fill in your personal details (address, BSN, IBAN)', s2: 'Upload a photo or scan of your ID (passport or ID card, front and back)', s3: 'Fill in and sign your payroll tax form (loonheffingsverklaring)',
     klaarleg: 'Please have your ID and your bank card ready. A driving licence is not valid for this purpose.', knop: 'Get started', vragen: 'Questions? Just email us at', groet: 'Kind regards,', team: 'SLA HR Team',
@@ -102,25 +104,29 @@ const TXT = {
   }
 };
 function mailTeksten(r, link, opties) {
-  opties = opties || {}; const L = TXT[r.taal === 'EN' ? 'EN' : 'NL'], her = !!opties.herinnering, esc = T.esc;
+  opties = opties || {}; const wie = opties.afzender || C.WELKOM_AFZENDER, L = TXT[r.taal === 'EN' ? 'EN' : 'NL'], her = !!opties.herinnering, esc = T.esc;
   const vn = esc(String(r.voornaam || '').trim() || naamVan(r)), w = C.WINKEL_BV_MAP[r.winkel_code], winkel = w ? esc(w.naam === 'HQ' ? 'HQ' : w.naam) : '';
   const open = (opties.open || []).map(k => L[k + 'k']).filter(Boolean);
   const subject = her ? L.herOnderwerp : L.uitOnderwerp;
   const lijst = [L.s1, L.s2, L.s3].map((x, i) => '<tr><td style="' + P14 + 'padding:3px 10px 3px 0;vertical-align:top;font-weight:700;color:#009f4b">' + (i + 1) + '</td><td style="' + P14 + 'padding:3px 0;line-height:1.5">' + esc(x) + '</td></tr>').join('');
   const html = T.slaWrap(T.slaHead(her ? '#f5a623' : '#009f4b', L.uitSub) + '<tr><td style="padding:32px 36px 28px">'
-    + '<p style="' + F + 'font-size:16px;font-weight:700;color:#333d3a;margin:0 0 14px">' + L.hallo + ' ' + vn + ',</p>'
-    + '<p style="' + P14 + 'line-height:1.7;margin:0 0 16px">' + (her ? esc(L.herIntro) : L.intro(winkel)) + '</p>'
+    + '<p style="' + F + 'font-size:16px;font-weight:700;color:#333d3a;margin:0 0 14px">' + (her ? L.hallo : L.hoi) + ' ' + vn + ',</p>'
+    + '<p style="' + P14 + 'line-height:1.7;margin:0 0 16px">' + (her ? esc(L.herIntro) : L.welkom(winkel)) + '</p>' + (her ? '' : '<p style="' + P14 + 'line-height:1.7;margin:0 0 16px">' + esc(L.intro) + '</p>')
     + (her && open.length ? '<p style="' + P14 + 'line-height:1.7;margin:0 0 16px"><strong>' + esc(L.nogOpen) + '</strong> ' + esc(open.join(', ')) + '</p>' : '')
     + '<p style="' + P14 + 'font-weight:700;margin:0 0 6px">' + esc(L.stappen) + '</p><table cellpadding="0" cellspacing="0" style="margin:0 0 16px">' + lijst + '</table>'
     + '<p style="' + P14 + 'line-height:1.7;margin:0 0 20px">' + esc(L.klaarleg) + '</p>'
     + '<table cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="background:#009f4b;border-radius:8px"><a href="' + esc(link) + '" style="display:inline-block;padding:13px 26px;' + F + 'font-size:15px;font-weight:700;color:#fff;text-decoration:none">&rarr; ' + esc(L.knop) + '</a></td></tr></table>'
-    + '<p style="' + P14 + 'line-height:1.7;margin:0 0 6px">' + esc(L.vragen) + ' <a href="mailto:' + C.HR_EMAIL + '" style="color:#009f4b">' + C.HR_EMAIL + '</a>.</p>'
-    + '<p style="' + P14 + 'line-height:1.7;margin:18px 0 0">' + esc(L.groet) + '<br><strong>' + esc(L.team) + '</strong></p></td></tr>' + T.slaFoot());
-  const plain = L.hallo + ' ' + (String(r.voornaam || '').trim() || naamVan(r)) + ',\n\n' + (her ? L.herIntro : L.intro('').replace(/<[^>]+>/g, '')) + '\n\n'
-    + (her && open.length ? L.nogOpen + ' ' + open.join(', ') + '\n\n' : '') + L.stappen + ':\n1. ' + L.s1 + '\n2. ' + L.s2 + '\n3. ' + L.s3 + '\n\n' + L.klaarleg + '\n\n' + L.knop + ': ' + link + '\n\n' + L.vragen + ' ' + C.HR_EMAIL + '.\n\n' + L.groet + '\n' + L.team;
+    + '<p style="' + P14 + 'line-height:1.7;margin:0 0 6px">' + esc(her ? L.vragen : L.slot) + ' <a href="mailto:' + C.HR_EMAIL + '" style="color:#009f4b">' + C.HR_EMAIL + '</a>.' + (her ? '' : ' ' + esc(L.tot)) + '</p>'
+    + '<p style="' + P14 + 'line-height:1.7;margin:18px 0 0">' + esc(L.groet) + '<br><strong>' + esc(her ? L.team : wie) + '</strong>' + (her ? '' : '<br>' + esc(L.persoon)) + '</p></td></tr>' + T.slaFoot());
+  const plain = (her ? L.hallo : L.hoi) + ' ' + (String(r.voornaam || '').trim() || naamVan(r)) + ',\n\n' + (her ? L.herIntro : L.welkom(w ? w.naam : '').replace(/<[^>]+>/g, '') + '\n\n' + L.intro) + '\n\n'
+    + (her && open.length ? L.nogOpen + ' ' + open.join(', ') + '\n\n' : '') + L.stappen + ':\n1. ' + L.s1 + '\n2. ' + L.s2 + '\n3. ' + L.s3 + '\n\n' + L.klaarleg + '\n\n' + L.knop + ': ' + link + '\n\n' + (her ? L.vragen : L.slot) + ' ' + C.HR_EMAIL + '.' + (her ? '' : ' ' + L.tot) + '\n\n' + L.groet + '\n' + (her ? L.team : wie + '\n' + L.persoon);
   return { subject, html, text: plain };
 }
-const uitnodigingMail = (r, link) => mailTeksten(r, link, {});
+const uitnodigingMail = (r, link, afzender) => mailTeksten(r, link, { afzender });
+// v0.68.3: naam onder de welkomstmail en de mail na het tekenen (instelling, aanpasbaar in de tab)
+const AFZENDER_SLEUTEL = 'welkom_afzender';
+async function afzender() { return String(await require('./instellingen').lees(AFZENDER_SLEUTEL, '') || '').trim() || C.WELKOM_AFZENDER; }
+function afzenderOk(v) { const s = String(v || '').replace(/\s+/g, ' ').trim(); if (s.length < 2 || s.length > 60 || !/^[\p{L}][\p{L} .,'’&-]*$/u.test(s)) throw new Error('Vul een naam in (2 tot 60 tekens, alleen letters), bijvoorbeeld "Mischa" of "Ymke en Nynke".'); return s; }
 const herinneringMail = (r, link, open) => mailTeksten(r, link, { herinnering: true, open });
 
 const RETOUR = {
@@ -265,4 +271,4 @@ async function onboardingOverzicht(vandaagIso) {
     return { id: r.id, naam: naamVan(r), email: r.email, winkel: (C.WINKEL_BV_MAP[r.winkel_code] || {}).naam || r.winkel_code, functie: (FUNCTIES.find(f => f.code === a.functie) || {}).label || '', start: a.startdatum || '', stap: st };
   }).filter(Boolean).sort((x, y) => rang[x.stap.urgentie] - rang[y.stap.urgentie] || (x.start || '9999').localeCompare(y.start || '9999') || x.naam.localeCompare(y.naam, 'nl'));
 }
-module.exports = { volgendeStap, onboardingOverzicht, eindStandaard, STANDAARD_MAANDEN, retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };
+module.exports = { AFZENDER_SLEUTEL, afzender, afzenderOk, volgendeStap, onboardingOverzicht, eindStandaard, STANDAARD_MAANDEN, retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };

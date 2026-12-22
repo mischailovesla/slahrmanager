@@ -3,6 +3,7 @@
 //   GET                                   -> { medewerkers:[{... voortgang}], winkels, functies, vormen, duren }
 //   POST { actie:'aanmaken', ...velden, preview? }   -> maakt het record, de loonheffingsrij en verstuurt de wizard-mail
 //   POST { actie:'herinneren', id }       -> stuurt direct een herinnering
+//   POST { actie:'afzender', naam } -> naam onder de welkomstmail en de mail na het tekenen (hr_instellingen)
 //   POST { actie:'bewerken', id, aanbod } -> aanbod aanpassen (functie, start, vorm, uren, duur)
 //   POST { actie:'intrekken', id, reden } -> uitnodiging intrekken (verwijdert ook de ID-kopie)
 //   POST { actie:'shiftbase-plan', id }   -> controlescherm: wat er in Shiftbase komt (schrijft niets)
@@ -71,7 +72,7 @@ async function zetLoonRij(r, bijHerinnering) {
 async function stuur(r, door, herinnering) {
   const link = N.wizardLink(r);
   const v = r.voortgang || N.voortgangUit(r, []);
-  const mail = herinnering ? N.herinneringMail(r, link, N.openStappen(v)) : N.uitnodigingMail(r, link);
+  const mail = herinnering ? N.herinneringMail(r, link, N.openStappen(v)) : N.uitnodigingMail(r, link, await N.afzender());
   const resendId = await M.verstuur({ to: r.email, subject: mail.subject, text: mail.text, html: mail.html, tags: [{ name: 'bron', value: 'wizard' }, { name: 'type', value: herinnering ? 'herinnering' : 'uitnodiging' }] });
   let rij = r.loonheffing_rij || 0, sheetFout = '';
   try { rij = (await zetLoonRij(r, herinnering)).rij; } catch (e) { sheetFout = e.message; console.warn('wizard loonrij:', e.message); }
@@ -104,17 +105,24 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     const rijen = await N.synchroniseer(await N.lijst(false));
     const magZien = await SI.mag(g.email);
     let formulieren = null; try { if (rijen.length) formulieren = await IC.laadFormulieren(); } catch (e) { console.warn('verblijf in lijst:', e.message); }
-    return Object.assign({ medewerkers: rijen.map(r => openbaar(r, magZien, formulieren)), salarisInzage: magZien, verblijfFout: rijen.length > 0 && !formulieren }, meta);
+    return Object.assign({ afzender: await N.afzender(), medewerkers: rijen.map(r => openbaar(r, magZien, formulieren)), salarisInzage: magZien, verblijfFout: rijen.length > 0 && !formulieren }, meta);
   }
   if (event.httpMethod !== 'POST') throw new Error('Gebruik GET of POST');
   const p = body(event), actie = p.actie || 'aanmaken';
+
+  if (actie === 'afzender') {   // v0.68.3: naam onder de welkomstmail en de mail na het tekenen
+    const oud = await N.afzender(), nieuw = N.afzenderOk(p.naam);
+    await require('./_lib/instellingen').schrijf(N.AFZENDER_SLEUTEL, nieuw, g.email);
+    await logActie({ door: g.email, actie: 'wijzig', bron: 'medewerker', veld: 'welkom_afzender', oud, nieuw, details: 'Naam onder de welkomstmails' });
+    return { bericht: 'Opgeslagen: nieuwe welkomstmails worden ondertekend door ' + nieuw + '.', afzender: nieuw };
+  }
 
   if (actie === 'aanmaken') {
     const v = N.valideer(p);
     if (v.ok) { const d = await N.dubbel(v.schoon.email); if (d) { v.ok = false; v.fouten.email = 'dubbel'; } }
     if (!v.ok) throw new Error('Controleer: ' + N.foutenTekst(v.fouten));
     const tijdelijk = { id: '00000000-0000-0000-0000-000000000000', voornaam: v.schoon.voornaam, tussenvoegsel: v.schoon.tussenvoegsel, achternaam: v.schoon.achternaam, taal: v.schoon.taal, winkel_code: v.schoon.winkel };
-    if (p.preview) { const m = N.uitnodigingMail(tijdelijk, N.wizardLink(tijdelijk)); return { preview: true, subject: m.subject, html: m.html, text: m.text }; }
+    if (p.preview) { const m = N.uitnodigingMail(tijdelijk, N.wizardLink(tijdelijk), await N.afzender()); return { preview: true, subject: m.subject, html: m.html, text: m.text }; }
     let r; try { r = await N.maak(v.schoon, g.email); } catch (e) { if (e.dubbel) throw new Error('Controleer: email ' + 'is al in gebruik bij een lopende medewerker'); throw e; }
     await logActie({ door: g.email, actie: 'aanmaken', bron: 'medewerker', veld: 'nieuw', naam: N.naamVan(r), nieuw: r.id, details: r.email + ' · ' + r.winkel_code + ' · ' + r.taal });
     let mailFout = '';
@@ -232,7 +240,7 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
       attachments: [{ filename: bestandsnaam, content: pdf.toString('base64') }], tags: [{ name: 'bron', value: 'medewerker-contract' }] });
     let rij = null;
     if (!test) rij = await S.logBrief({ naam: b.c.naam, email: to, bv: b.c.bv, categorie: 'Contract op maat', onderwerp: b.titel + ' (' + b.samenvatting + ')', tekst: CM.redigeer(b.tekst), metPdf: true }, D.stempel());
-    try { await require('./_lib/ondertekening').aanmaken({ soort: 'contract', type: 'contract-maatwerk', titel: (test ? '[TEST] ' : '') + b.titel, naam: b.c.naam, email: to, rij, taal: 'NL', pdf, door: g.email }); }
+    try { await require('./_lib/ondertekening').aanmaken({ soort: 'contract', type: 'contract-nieuw', titel: (test ? '[TEST] ' : '') + b.titel, naam: b.c.naam, email: to, rij, taal: 'NL', pdf, door: g.email }); }
     catch (e) { console.warn('ondertekening aanmaken:', e.message); }
     await M.logMail({ door: g.email, bron: 'medewerker-contract', type: test ? 'contract-test' : 'contract', naar: to, naam: b.c.naam, onderwerp: subject, taal: 'NL', rij, resend_id: resendId });
     await logActie({ door: g.email, actie: 'mail', bron: 'medewerker', veld: test ? 'contract-test' : 'contract', rij, naam, nieuw: to, details: logSamenvatting });

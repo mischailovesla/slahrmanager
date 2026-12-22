@@ -64,7 +64,7 @@
   async function laad() {
     var r = await A().api('/api/nieuwe-medewerker');
     if (!r.success) { g('nm-lijst').innerHTML = '<div class="alert rood" style="font-size:.84rem">' + esc(r.bericht || 'Laden mislukt') + (/0028|relation|does not exist/i.test(r.bericht || '') ? '<br>Heb je de migratie <code>0028_medewerkers.sql</code> in Supabase uitgevoerd?' : '') + '</div>'; return; }
-    var eerst = !data; data = r;
+    var eerst = !data; data = r; g('nm-afzender-naam').textContent = r.afzender || '';
     if (eerst) {
       vulOpties('nm-winkel', r.winkels.map(function (w) { return { code: w.code, label: w.naam }; }), 'Kies winkel…');
       vulOpties('nm-functie', r.functies, 'Later bepalen');
@@ -97,6 +97,14 @@
     g('nm-aanmaken').onclick = function () { aanmaken(false); };
     g('nm-preview').onclick = function () { aanmaken(true); };
     g('nm-ververs').onclick = laad;
+    // v0.68.3: naam onder de welkomstmails aanpassen (vakantie, overdracht)
+    g('nm-afzender').onclick = async function () {
+      var v = prompt('Wie ondertekent de welkomstmail en de mail na het tekenen van het contract?\nBijvoorbeeld: Mischa, Ymke, of "Ymke en Nynke". Geldt voor alle mails vanaf nu.', (data && data.afzender) || '');
+      if (v === null || !v.trim() || (data && v.trim() === data.afzender)) return;
+      var r = await A().api('/api/nieuwe-medewerker', { actie: 'afzender', naam: v.trim() });
+      A().toast(r.success ? r.bericht : r.bericht || 'Mislukt', r.success ? 'ok' : 'err');
+      if (r.success) { if (data) data.afzender = r.afzender; g('nm-afzender-naam').textContent = r.afzender; }
+    };
     g('nm-contract').onclick = function (e) { var k = e.target.closest('button[data-nmc]'); if (k) contractActie(k.getAttribute('data-nmc')); };
     g('nm-vorm').onchange = urenAan; g('nm-duur').onchange = function () { urenAan(); autoEind('nm-start', 'nm-duur', 'nm-eind'); };
     g('nm-start').onchange = function () { autoEind('nm-start', 'nm-duur', 'nm-eind'); };

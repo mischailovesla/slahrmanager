@@ -181,12 +181,46 @@ async function teken(tok, p, meta) {
   fout(ee, 'Ondertekening vastleggen');
   // bevestiging met kopie aan de medewerker
   try {
-    const F = 'font-family:Arial,sans-serif;', vn = String(r.naam).split(/\s+/)[0];
-    const html = T.slaWrap(T.slaHead('#009f4b', en ? 'Signed' : 'Ondertekend') + '<tr><td style="padding:32px 36px 28px"><p style="' + F + 'font-size:15px;color:#333d3a;margin:0 0 14px">' + (en ? 'Hi ' : 'Hoi ') + T.esc(vn) + ',</p><p style="' + F + 'font-size:14px;color:#333d3a;line-height:1.7;margin:0 0 16px">' + (en ? 'Thank you! You signed <strong>' + T.esc(r.titel) + '</strong> on ' + tijd + '. Attached is your copy, including the signature page.' : 'Bedankt! Je hebt <strong>' + T.esc(r.titel) + '</strong> ondertekend op ' + tijd + '. In de bijlage vind je jouw exemplaar, met de ondertekeningspagina.') + '</p><p style="' + F + 'font-size:11px;color:#888078;margin:0">' + (en ? 'Document fingerprint (SHA-256): ' : 'Vingerafdruk document (SHA-256): ') + hashNa + '</p></td></tr>' + T.slaFoot());
-    await M.verstuur({ to: r.email, subject: (en ? 'Signed: ' : 'Ondertekend: ') + r.titel, html, text: (en ? 'You signed "' : 'Je hebt "') + r.titel + (en ? '" on ' : '" ondertekend op ') + tijd + '. SHA-256: ' + hashNa, attachments: [{ filename: bestandsnaam, content: getekend.toString('base64') }], tags: [{ name: 'bron', value: 'ondertekening' }, { name: 'type', value: 'bevestiging' }] });
-    await M.logMail({ door: 'ondertekening', bron: 'ondertekening', type: r.type || r.soort, naar: r.email, naam: r.naam, onderwerp: (en ? 'Signed: ' : 'Ondertekend: ') + r.titel, taal: r.taal, rij: r.rij || 0, resend_id: '' });
+    const nw = await nieuweMedewerker(r), m = bevestigingMail(r, tijd, hashNa, en, nw, nw ? await require('./nieuwemw').afzender() : '');
+    await M.verstuur({ to: r.email, subject: m.subject, html: m.html, text: m.text, attachments: [{ filename: bestandsnaam, content: getekend.toString('base64') }], tags: [{ name: 'bron', value: 'ondertekening' }, { name: 'type', value: 'bevestiging' }] });
+    await M.logMail({ door: 'ondertekening', bron: 'ondertekening', type: r.type || r.soort, naar: r.email, naam: r.naam, onderwerp: m.subject, taal: r.taal, rij: r.rij || 0, resend_id: '' });
   } catch (e) { console.warn('ondertekening bevestiging:', e.message); }
   return { r, reg, tijd, hash: hashNa, keuze, reactie: keuze && KEUZE[keuze] ? KEUZE[keuze].reactie : '', opmerking };
+}
+// v0.68.3: hoort dit contract bij een nieuwe medewerker (tab Nieuwe medewerker)? Dan { voornaam, taal, winkel, start }, anders null.
+// Verlengingen, contract op maat en alle andere documenten houden de zakelijke bevestiging. Een fout hier mag de bevestiging nooit tegenhouden.
+async function nieuweMedewerker(r) {
+  if (r.soort !== 'contract') return null;
+  if (r.type === 'contract-nieuw' && !r.rij) return { voornaam: String(r.naam).replace(/^TEST\s+/, '').split(/\s+/)[0], taal: 'NL', winkel: '', start: '' }; // testcontract naar jezelf
+  if (!r.rij) return null;
+  try {
+    const { data, error } = await admin().from('hr_medewerkers').select('voornaam,taal,winkel_code,aanbod').eq('contract_rij', r.rij).limit(1);
+    if (error) throw new Error(error.message);
+    const x = (data || [])[0]; if (!x) return null;
+    return { voornaam: x.voornaam, taal: x.taal, winkel: (require('./config').WINKEL_BV_MAP[x.winkel_code] || {}).naam || '', start: (x.aanbod || {}).startdatum || '' };
+  } catch (e) { console.warn('ondertekening welkom:', e.message); return null; }
+}
+// Mail na het tekenen, met de kopie als bijlage. nw = nieuwe medewerker (warm welkom) of null (zakelijk)
+function bevestigingMail(r, tijd, hash, en, nw, afzender) {
+  const F = 'font-family:Arial,sans-serif;', P = 'font-size:14px;color:#333d3a;line-height:1.7;margin:0 0 16px', C = require('./config');
+  if (nw && nw.taal === 'EN') en = true;
+  const wie = afzender || C.WELKOM_AFZENDER;
+  const titel = nw ? String(r.titel).replace(/^\[TEST\] /, '') : r.titel, vn = nw ? nw.voornaam : String(r.naam).split(/\s+/)[0], test = /^\[TEST\]/.test(r.titel || '') && nw ? '[TEST] ' : '';
+  const dm = String((nw && nw.start) || '').match(/^(\d{4})-(\d{2})-(\d{2})$/), dag = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]).toLocaleDateString(en ? 'en-GB' : 'nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  const a = []; // alinea's: [tekst, vet stuk]
+  if (nw) {
+    a.push(en ? 'Welcome to the team! Your contract is signed, so it is official.' : 'Welkom in het team! Je contract is getekend, dus het is officieel.');
+    a.push(en ? 'We look forward to working with you and wish you lots of success and fun in your new role.' + (dag ? ' Your start date is ' + dag + (nw.winkel ? ', at ' + nw.winkel : '') + '.' : '')
+      : 'We kijken uit naar een fijne samenwerking en wensen je alvast veel succes en plezier in je nieuwe functie.' + (dag ? ' Je startdatum is ' + dag + (nw.winkel ? ', in ' + nw.winkel : '') + '.' : ''));
+    a.push(en ? 'Attached is your signed copy of "' + titel + '", including the signature page. Keep it somewhere safe.' : 'In de bijlage vind je jouw getekende exemplaar van "' + titel + '", met de ondertekeningspagina. Bewaar het goed.');
+    a.push(en ? 'Any questions before you start? Email us at ' + C.HR_EMAIL + '. See you soon!' : 'Heb je nog vragen voordat je begint? Mail ons gerust op ' + C.HR_EMAIL + '. Tot snel!');
+  } else a.push(en ? 'Thank you! You signed "' + titel + '" on ' + tijd + '. Attached is your copy, including the signature page.' : 'Bedankt! Je hebt "' + titel + '" ondertekend op ' + tijd + '. In de bijlage vind je jouw exemplaar, met de ondertekeningspagina.');
+  const groet = nw ? (en ? ['Kind regards,', wie, 'on behalf of the whole SLA team'] : ['Hartelijke groet,', wie, 'namens het hele SLA-team']) : null;
+  const vinger = (nw ? (en ? 'Signed on ' : 'Ondertekend op ') + tijd + ' · ' : '') + (en ? 'Document fingerprint (SHA-256): ' : 'Vingerafdruk document (SHA-256): ') + hash, hoi = (en ? 'Hi ' : 'Hoi ') + vn + ',';
+  const html = T.slaWrap(T.slaHead('#009f4b', nw ? (en ? 'Welcome to SLA' : 'Welkom bij SLA') : en ? 'Signed' : 'Ondertekend') + '<tr><td style="padding:32px 36px 28px"><p style="' + F + (nw ? 'font-size:16px;font-weight:700' : 'font-size:15px') + ';color:#333d3a;margin:0 0 14px">' + T.esc(hoi) + '</p>'
+    + a.map(x => '<p style="' + F + P + '">' + T.esc(x) + '</p>').join('') + (groet ? '<p style="' + F + 'font-size:14px;color:#333d3a;line-height:1.7;margin:4px 0 20px">' + T.esc(groet[0]) + '<br><strong>' + T.esc(groet[1]) + '</strong><br>' + T.esc(groet[2]) + '</p>' : '')
+    + '<p style="' + F + 'font-size:11px;color:#888078;margin:0">' + T.esc(vinger) + '</p></td></tr>' + T.slaFoot());
+  return { subject: nw ? test + (en ? 'Welcome to the team! Your contract is signed' : 'Welkom in het team! Je contract is ondertekend') : (en ? 'Signed: ' : 'Ondertekend: ') + r.titel, html, text: hoi + '\n\n' + a.join('\n\n') + '\n\n' + (groet ? groet.join('\n') + '\n\n' : '') + vinger };
 }
 // Voor het dashboard: alle ondertekeningen (laatste 6 maanden)
 async function overzicht() {
@@ -229,4 +263,4 @@ function koppel(lijst, r) {
   const eigen = (lijst || []).filter(x => normNaam(x.naam) === nn);
   return eigen.find(x => r.rij && x.rij === r.rij && (!dag || x.aangemaakt === dag)) || eigen.find(x => dag && x.aangemaakt === dag) || null;
 }
-module.exports = { trekIn, HERINNER_SLEUTEL, statusVoor, koppel, maakOndertekend, MODUS, modusVan, KEUZE, aanmaken, openVoor, info, stuurCode, teken, overzicht, controleer, maskeer, sha };
+module.exports = { bevestigingMail, trekIn, HERINNER_SLEUTEL, statusVoor, koppel, maakOndertekend, MODUS, modusVan, KEUZE, aanmaken, openVoor, info, stuurCode, teken, overzicht, controleer, maskeer, sha };

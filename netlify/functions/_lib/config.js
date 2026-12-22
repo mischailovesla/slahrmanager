@@ -312,6 +312,7 @@ module.exports = {
   AFZENDER_TEAM: 'SLA HR Team',
   AFZENDER_NAAM: 'Jop van de Graaf',
   HR_EMAIL: 'hr@ilovesla.com',
+  WELKOM_AFZENDER: 'Mischa',         // v0.68.3: standaardnaam onder de welkomstmail en de mail na het tekenen; HR past hem aan in de tab Nieuwe medewerker (hr_instellingen 'welkom_afzender')
   BEDRIJFSNAAM: 'SLA',
 
   // Loonheffing-flow: links en prefill (v29.4)
