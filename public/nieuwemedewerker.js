@@ -3,7 +3,7 @@
   var g = function (id) { return document.getElementById(id); };
   var A = function () { return window.HR_API; }, esc = function (s) { return A().esc(s); };
   var data = null, bezig = false;
-  var STATUS = { uitgenodigd: ['Uitgenodigd', 'bo'], gegevens_binnen: ['Gegevens binnen', 'bg'], gecontroleerd: ['Gecontroleerd', 'bg'], contract_verstuurd: ['Contract verstuurd', 'bb'], getekend: ['Getekend', 'bg'], klaar_voor_rooster: ['Klaar voor rooster', 'bg'], actief: ['Actief', 'bg'], uit_dienst: ['Uit dienst', 'bdk'], ingetrokken: ['Ingetrokken', 'bdk'] };
+  var STATUS = { uitgenodigd: ['Uitgenodigd', 'bo'], gegevens_binnen: ['Gegevens binnen', 'bg'], gecontroleerd: ['Gecontroleerd', 'bg'], contract_verstuurd: ['Contract verstuurd', 'bb'], getekend: ['Getekend', 'bg'], klaar_voor_rooster: ['In Shiftbase', 'bg'], actief: ['Actief', 'bg'], uit_dienst: ['Uit dienst', 'bdk'], ingetrokken: ['Ingetrokken', 'bdk'] };
   var kort = function (iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
   function melding(cls, tekst) { g('nm-melding').innerHTML = tekst ? '<div class="alert ' + cls + '" style="margin:0;font-size:.84rem">' + esc(tekst) + '</div>' : ''; }
   function vulOpties(id, rijen, leeg) { g(id).innerHTML = (leeg ? '<option value="">' + esc(leeg) + '</option>' : '') + rijen.map(function (r) { return '<option value="' + esc(r.code) + '">' + esc(r.label || r.naam) + '</option>'; }).join(''); }
@@ -48,6 +48,7 @@
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst' && m.status !== 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="uitdienst" data-id="' + esc(m.id) + '" type="button">Uit dienst</button> ';
     if (m.id_opruimen) acties += '<button class="btn bd bsm" data-nm="opruimen" data-id="' + esc(m.id) + '" type="button" style="color:#a02">ID-kopie verwijderen</button> ';
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bp bsm" data-nm="contract" data-id="' + esc(m.id) + '" type="button">Contract</button> ';
+    if (m.status === 'getekend' && !m.shiftbase_id) acties += '<button class="btn bp bsm" data-nm="shiftbase" data-id="' + esc(m.id) + '" type="button">Zet in Shiftbase</button> ';
     if (m.status === 'uitgenodigd') acties += '<button class="btn bd bsm" data-nm="herinneren" data-id="' + esc(m.id) + '" type="button">Herinnering</button> ';
     if (m.id_bestanden && m.id_bestanden.length) m.id_bestanden.forEach(function (b, i) { acties += '<button class="btn bd bsm" data-nm="id" data-id="' + esc(m.id) + '" data-key="' + esc(b.key) + '" type="button">ID ' + (i + 1) + '</button> '; });
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="intrekken" data-id="' + esc(m.id) + '" type="button">Intrekken</button>';
@@ -104,6 +105,7 @@
       var k = e.target.closest('button[data-nm]'); if (!k) return;
       var id = k.getAttribute('data-id'), soort = k.getAttribute('data-nm'), m = data.medewerkers.filter(function (x) { return x.id === id; })[0];
       if (soort === 'contract') { contractPaneel(m); return; }
+      if (soort === 'shiftbase') { k.disabled = true; await sbPaneel(m); k.disabled = false; return; }
       if (soort === 'herinneren') { k.disabled = true; var r = await actie('herinneren', id); if (r) { A().toast(r.bericht, 'ok'); await laad(); } else k.disabled = false; }
       if (soort === 'id') { var u = await actie('id-bekijken', id, { key: k.getAttribute('data-key') }); if (u) window.open(u.url, '_blank', 'noopener'); }
       if (soort === 'controleren') {
@@ -158,6 +160,32 @@
       + '<div id="nmc-melding"></div><div class="alert grijs" style="margin:10px 0 0;font-size:.76rem">Het TESTcontract gaat naar jouw eigen e-mailadres met "TEST" voor de naam, de status van de medewerker verandert niet. Als je het ondertekent komt de getekende kopie in het dossier onder de naam "TEST …": haal die daarna weg.</div>';
     g('nm-contract').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+  // ---- v0.67.11: in Shiftbase zetten (controlescherm, dan pas aanmaken) ----
+  var sbControle = '';
+  async function sbPaneel(m) {
+    cId = m.id; sbControle = '';
+    var p = g('nm-contract'); p.innerHTML = '<div class="cm-kop">' + esc(m.naam) + ' in Shiftbase zetten</div><p style="color:#888;font-size:.85rem">Gegevens ophalen uit Shiftbase…</p>';
+    p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    var r = await A().api('/api/nieuwe-medewerker', { actie: 'shiftbase-plan', id: m.id });
+    var h = '<div class="cm-kop">' + esc(m.naam) + ' in Shiftbase zetten</div>';
+    if (!r.success) { p.innerHTML = h + '<div class="alert rood" style="font-size:.82rem">' + esc(r.bericht || 'Mislukt') + '</div>'; return; }
+    if (r.fouten.length) h += '<div class="alert rood" style="margin:0 0 10px;font-size:.82rem">' + r.fouten.map(esc).join('<br>') + '</div>';
+    if (r.let_op.length) h += '<div class="alert oranje" style="margin:0 0 10px;font-size:.82rem">' + r.let_op.map(esc).join('<br>') + '</div>';
+    if (r.controle) {
+      sbControle = r.controle;
+      h += '<table style="margin:0 0 10px"><tbody>' + r.toon.map(function (t) { return '<tr><td style="color:#888">' + esc(t[0]) + '</td><td><strong>' + esc(t[1]) + '</strong></td></tr>'; }).join('') + '</tbody></table>'
+        + '<label style="display:block;margin:0 0 10px;font-size:.82rem"><input type="checkbox" id="sb-uitnodigen" checked> Stuur de medewerker meteen de uitnodiging van Shiftbase</label>'
+        + '<button class="btn bp" id="sb-zet" data-nmc="sb-zet" type="button">Klopt, zet in Shiftbase</button>';
+    } else if (r.bestaat && r.bestaat.actief) h += '<button class="btn bd" data-nmc="sb-koppel" type="button">Koppel aan het bestaande account</button>';
+    p.innerHTML = h + '<div id="nmc-melding"></div>';
+  }
+  async function sbActie(soort) {
+    if (bezig) return; bezig = true; var k = g('sb-zet'); if (k) { k.disabled = true; k.textContent = 'Bezig…'; }
+    var r = await A().api('/api/nieuwe-medewerker', soort === 'sb-koppel' ? { actie: 'shiftbase-koppelen', id: cId } : { actie: 'shiftbase-zetten', id: cId, controle: sbControle, uitnodigen: !!(g('sb-uitnodigen') || {}).checked });
+    bezig = false;
+    if (!r.success) { cMelding('rood', r.bericht || 'Mislukt'); if (k) k.textContent = 'Open het controlescherm opnieuw'; await laad(); return; }
+    g('nm-contract').innerHTML = '<div class="alert groen" style="font-size:.84rem">' + esc(r.bericht) + '</div>'; A().toast(r.bericht, 'ok'); await laad();
+  }
   async function aanbodOpslaan() {
     var ao = { functie: g('nma-functie').value, startdatum: g('nma-start').value, vorm: g('nma-vorm').value, uren: g('nma-uren').value, duur: g('nma-duur').value, einddatum: g('nma-eind').value };
     var r = await A().api('/api/nieuwe-medewerker', { actie: 'bewerken', id: cId, aanbod: ao });
@@ -166,6 +194,7 @@
   }
   async function contractActie(soort) {
     if (soort === 'aanbod') return aanbodOpslaan();
+    if (soort === 'sb-zet' || soort === 'sb-koppel') return sbActie(soort);
     var o = { id: cId, bedrag: (g('nmc-bedrag') || {}).value, uurloon: (g('nmc-uurloon') || {}).value, proeftijd: g('nmc-proef').value, maanden: g('nmc-maanden').value, teken: g('nmc-teken').value, opnieuw: !!(g('nmc-opnieuw') && g('nmc-opnieuw').checked) };
     if (soort === 'echt') {
       var hm = data.medewerkers.filter(function (x) { return x.id === cId; })[0], blok = hm && hm.verblijf ? hm.verblijf.blokkade : [];

@@ -175,7 +175,8 @@ async function synchroniseer(rijen) {
   if (wacht.length) {
     const { data } = await admin().from('hr_ondertekening').select('naam,status,getekend_op').eq('soort', 'contract').eq('status', 'getekend').in('naam', wacht.map(naamVan)).limit(100);
     for (const r of wacht) {
-      const t = (data || []).find(x => x.naam === naamVan(r)); if (!t) continue;
+      // v0.67.11: alleen een handtekening van ná het versturen telt (een oud of vervangen contract op dezelfde naam niet)
+      const t = (data || []).find(x => x.naam === naamVan(r) && (!r.contract_verstuurd_op || new Date(x.getekend_op) >= new Date(r.contract_verstuurd_op))); if (!t) continue;
       const { error } = await admin().from('hr_medewerkers').update({ status: 'getekend', contract_getekend_op: t.getekend_op, updated_at: new Date().toISOString() }).eq('id', r.id).eq('status', 'contract_verstuurd');
       if (!error) { r.status = 'getekend'; r.contract_getekend_op = t.getekend_op; }
     }

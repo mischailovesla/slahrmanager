@@ -5,6 +5,9 @@
 //   POST { actie:'herinneren', id }       -> stuurt direct een herinnering
 //   POST { actie:'bewerken', id, aanbod } -> aanbod aanpassen (functie, start, vorm, uren, duur)
 //   POST { actie:'intrekken', id, reden } -> uitnodiging intrekken (verwijdert ook de ID-kopie)
+//   POST { actie:'shiftbase-plan', id }   -> controlescherm: wat er in Shiftbase komt (schrijft niets)
+//   POST { actie:'shiftbase-zetten', id, controle, uitnodigen } -> maakt het account + contract aan in Shiftbase
+//   POST { actie:'shiftbase-koppelen', id } -> koppelt aan een al bestaand actief account
 //   POST { actie:'id-bekijken', id, key } -> korte getekende link (120 s) naar de ID-kopie; wordt gelogd
 // Bestaande losse routes (loonheffing-mail, indienst, loonheffing) blijven ongewijzigd werken.
 // ============================================================
@@ -22,6 +25,7 @@ const D = require('./_lib/datum');
 const I = require('./_lib/indienst');
 const IC = require('./_lib/indienstcontrole');
 const SI = require('./_lib/salarisinzage');
+const SN = require('./_lib/shiftbasenieuw');
 
 // v0.67.9: startdatum uit het aanbod als dd-mm-jjjj (vorm van het indienstformulier), voor de controle van het verblijfsdocument
 const startNL = r => N.nlDatum((r.aanbod || {}).startdatum);
@@ -91,7 +95,7 @@ function openbaar(r, magZien, formulieren) {
     status: r.status, voortgang: r.voortgang, id_type: r.id_type, id_bestanden: (r.id_bestanden || []).map(b => ({ key: b.key, naam_orig: b.naam_orig, bytes: b.bytes, mime: b.mime })),
     id_ontvangen_op: r.id_ontvangen_op, uitgenodigd_op: r.uitgenodigd_op, laatste_herinnering: r.laatste_herinnering, aantal_herinneringen: r.aantal_herinneringen || 0, gegevens_binnen_op: r.gegevens_binnen_op, aangemaakt_door: r.aangemaakt_door,
     id_geldig_tot: r.id_geldig_tot, id_verloop: ID.verloopStatus(r.id_geldig_tot), id_gecontroleerd_op: r.id_gecontroleerd_op, id_gecontroleerd_door: r.id_gecontroleerd_door, id_origineel_gezien_op: r.id_origineel_gezien_op,
-    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, contract_verstuurd_op: r.contract_verstuurd_op, contract_getekend_op: r.contract_getekend_op, contract_samenvatting: magZien ? r.contract_samenvatting : SI.verberg(r.contract_samenvatting), id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
+    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, contract_verstuurd_op: r.contract_verstuurd_op, contract_getekend_op: r.contract_getekend_op, contract_samenvatting: magZien ? r.contract_samenvatting : SI.verberg(r.contract_samenvatting), shiftbase_id: r.shiftbase_id || null, shiftbase_op: r.shiftbase_op || null, id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
 }
 
 exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
@@ -230,7 +234,45 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     await logActie({ door: g.email, actie: 'mail', bron: 'medewerker', veld: test ? 'contract-test' : 'contract', rij, naam, nieuw: to, details: logSamenvatting });
     if (echt && vb.redenen.length) await logActie({ door: g.email, actie: 'wijzig', bron: 'medewerker', veld: 'verblijf-blokkade-genegeerd', rij, naam, nieuw: reden.slice(0, 200), details: 'Contract verstuurd ondanks verblijfssignaal: ' + vbTekst(vb.redenen) });
     if (!test) await N.bijwerken(r.id, { aanbod: Object.assign({}, r.aanbod || {}, { einddatum: f.einddatum || '' }, f.p.bedrag && f.p.vorm !== 'oproep' ? { bedrag: String(f.p.bedrag) } : {}), status: 'contract_verstuurd', contract_rij: rij, contract_verstuurd_op: new Date().toISOString(), contract_samenvatting: b.samenvatting.slice(0, 300) });
+    // v0.67.11: bewaren wat er in het verstuurde contract staat, voor "Zet in Shiftbase". Apart, zodat een ontbrekende migratie de status niet tegenhoudt.
+    if (!test) await N.bijwerken(r.id, { contract_gegevens: { functie: (r.aanbod || {}).functie, vorm: f.p.vorm, uren: f.p.uren, loonsoort: f.p.loonsoort, bedrag: String(f.p.bedrag), start: f.p.startdatum, eind: f.einddatum || '' } })
+      .catch(e => { console.warn('contract_gegevens:', e.message); info.let_op = (info.let_op || []).concat('De gegevens voor Shiftbase zijn niet bewaard (migratie 0031 gedraaid?).'); });
     return Object.assign({ bericht: test ? 'TESTcontract verstuurd naar ' + to + ' (jezelf). Open de mail, onderteken met de link en kijk of alles klopt. De status van ' + naam + ' is niet gewijzigd.' : 'Contract verstuurd naar ' + to + ' (met link om digitaal te ondertekenen).' }, info);
+  }
+  if (actie === 'shiftbase-plan' || actie === 'shiftbase-zetten' || actie === 'shiftbase-koppelen') {
+    const [x] = await N.synchroniseer([r]);
+    if (x.shiftbase_id) throw new Error(naam + ' staat al in Shiftbase (id ' + x.shiftbase_id + ').');
+    if (x.status !== 'getekend') throw new Error('Dit kan pas als het contract getekend is.');
+    const gegevens = await I.gegevensVan(naam, r.email).catch(() => null);
+    const pl = SN.plan(x, gegevens, await SN.haal());
+    const klaar = (id, uitleg) => N.bijwerken(r.id, { shiftbase_id: String(id), shiftbase_op: new Date().toISOString(), shiftbase_door: g.email, shiftbase_bezig_op: null, status: 'klaar_voor_rooster' })
+      .then(() => logActie({ door: g.email, actie: 'aanmaken', bron: 'medewerker', veld: 'shiftbase', naam, nieuw: String(id), details: uitleg }));
+    if (actie === 'shiftbase-koppelen') {
+      if (!pl.bestaat || !pl.bestaat.actief) throw new Error('Er is geen actief account in Shiftbase om aan te koppelen.');
+      await klaar(pl.bestaat.id, 'Gekoppeld aan bestaand account ' + pl.bestaat.naam);
+      return { bericht: naam + ' is gekoppeld aan het bestaande account in Shiftbase. Controleer daar zelf het contract en het uurloon.' };
+    }
+    const magZien = await SI.mag(g.email);
+    if (actie === 'shiftbase-plan') return { fouten: pl.fouten, let_op: pl.let_op, bestaat: pl.bestaat, controle: pl.controle, toon: (pl.toon || []).map(t => t[0] === 'Uurloon' && !magZien ? [t[0], '€ •••'] : t) };
+    if (pl.fouten.length) throw new Error(pl.fouten.join(' '));
+    if (!p.controle || p.controle !== pl.controle) throw new Error('De gegevens zijn veranderd sinds het controlescherm. Open het controlescherm opnieuw.');
+    // Slot: maar één aanvraag tegelijk (na 5 minuten vervalt het, als een aanvraag is afgebroken)
+    const db = require('./_lib/auth').admin(), nuIso = new Date().toISOString();
+    const { data: slot, error: se } = await db.from('hr_medewerkers').update({ shiftbase_bezig_op: nuIso }).eq('id', r.id).is('shiftbase_id', null).or('shiftbase_bezig_op.is.null,shiftbase_bezig_op.lt.' + new Date(Date.now() - 3e5).toISOString()).select('id');
+    if (se) throw new Error('hr_medewerkers: ' + se.message + ' (migratie 0031 gedraaid?)');
+    if (!(slot || []).length) throw new Error('Deze medewerker wordt al in Shiftbase gezet. Wacht even en ververs de lijst.');
+    let id = '';
+    try { const d = await SN.post('users', pl.payload); id = String((d.User || {}).id || ''); if (!id) throw new Error('Shiftbase gaf geen medewerker-id terug.'); }
+    catch (e) {
+      // Onbekende uitkomst (time-out): kijken of het account er toch staat, nooit blind opnieuw proberen
+      if (!e.zeker) { const na = await SN.haal().then(sb => SN.plan(x, gegevens, sb)).catch(() => null); if (na && na.bestaat && na.bestaat.actief) id = na.bestaat.id; else if (!na) throw new Error('Shiftbase reageerde niet goed (' + e.message + '). Kijk in Shiftbase of ' + naam + ' er al staat voordat je het opnieuw probeert.'); }
+      if (!id) { await N.bijwerken(r.id, { shiftbase_bezig_op: null }).catch(() => {}); throw new Error('Niet in Shiftbase gezet. ' + e.message); }
+    }
+    let staart = '';
+    try { await klaar(id, 'Account en contract aangemaakt in Shiftbase, start ' + N.nlDatum(x.contract_gegevens.start)); } catch (e) { console.warn('shiftbase_id bewaren:', e.message); staart = ' Let op: het dashboard kon dit niet vastleggen (' + e.message + '). Klik niet opnieuw op aanmaken, maar op Koppelen.'; }
+    if (p.uitnodigen) { try { await SN.post('users/invite', { ids: [Number(id)] }); staart = ' De uitnodiging van Shiftbase is verstuurd.' + staart; } catch (e) { staart = ' De uitnodiging is NIET verstuurd (' + e.message + '); doe dat in Shiftbase.' + staart; } }
+    require('./_lib/shiftbase').getMedewerkers(true).catch(() => {});
+    return { bericht: naam + ' staat in Shiftbase.' + staart, shiftbase_id: id };
   }
   if (actie === 'id-bekijken') {
     const b = (r.id_bestanden || []).find(x => x.key === p.key);

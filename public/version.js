@@ -2,6 +2,13 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.11', datum: '22-12-2026', titel: 'Nieuwe medewerker: na het tekenen in één klik in Shiftbase', punten: [
+    'Is het contract getekend, dan verschijnt bij <b>Nieuwe medewerker</b> de knop <b>Zet in Shiftbase</b>. Je ziet eerst wat er in Shiftbase komt; pas na <b>Klopt, zet in Shiftbase</b> worden het account, het contract en het uurloon aangemaakt.',
+    'Team, contracttype, verlofopbouw en rechten worden overgenomen van collega’s met dezelfde functie. BSN, IBAN en ID-gegevens gaan niet mee.',
+    'Staat iemand al in Shiftbase, dan wordt er geen tweede account gemaakt. Je kunt dan koppelen aan het bestaande account.',
+    'Een contract krijgt alleen nog de status <b>Getekend</b> door een handtekening van na het laatste versturen.',
+    'Voor de beheerder: voer eerst <code>supabase/migrations/0031_medewerkers_shiftbase.sql</code> uit in de Supabase SQL Editor.'
+  ] },
   { nummer: '0.67.10', datum: '22-12-2026', titel: 'Contracten: cao Horeca 2025-2026 vrijwillig blijven volgen', punten: [
     'Per 1 januari 2027 is er geen nieuwe cao Horeca. In alle contracten (<b>Nieuwe medewerker</b>, <b>Contract op maat</b> en de <b>Shiftbase-templates</b>) staat nu dat SLA de cao 2025-2026 vrijwillig blijft volgen, behalve bepalingen die alleen onder een geldende cao mogen. Voor SLA Holding verandert er niets.',
     '<b>Shiftbase</b>: download de nieuwe templates via <b>Shiftbase-templates</b> en vervang ze per winkel. Tot die tijd staat daar nog de oude zin in.',
