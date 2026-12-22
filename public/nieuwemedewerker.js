@@ -22,8 +22,14 @@
   function autoEind(startId, duurId, eindId) { var st = g(startId).value; if (st && g(duurId).value !== 'onbepaald') g(eindId).value = eindVan(st); }
   function urenAan() { var v = g('nm-vorm').value; g('nm-uren').disabled = v === 'oproep'; if (v === 'oproep') g('nm-uren').value = ''; g('nm-eind').disabled = g('nm-duur').value === 'onbepaald'; if (g('nm-eind').disabled) g('nm-eind').value = ''; }
   function stap(ok, label) { return '<span class="badge ' + (ok ? 'bg' : 'boat') + '" title="' + esc(label) + '">' + (ok ? '✓ ' : '· ') + esc(label) + '</span> '; }
+  // v0.67.9: signalen over het verblijfsdocument (rood = contract geblokkeerd)
+  function verblijfHtml(m) {
+    if (!m.verblijf) return '';
+    var f = function (kleur) { return function (x) { return '<br><span class="badge ' + kleur + '" title="' + esc(x.tekst) + '">' + esc(x.label) + '</span>'; }; };
+    return m.verblijf.blokkade.map(f('br')).join('') + m.verblijf.aandacht.map(f('bo')).join('');
+  }
   function vlaggen(m) {
-    var h = '';
+    var h = verblijfHtml(m);
     if (m.id_gecontroleerd_op) h += '<br><span class="badge bg" title="Gecontroleerd door ' + esc(m.id_gecontroleerd_door || '') + '">ID gecontroleerd · geldig tot ' + kort(m.id_geldig_tot) + '</span>';
     if (m.id_verloop === 'verlopen') h += '<br><span class="badge br">ID verlopen</span>'; else if (m.id_verloop === 'binnenkort') h += '<br><span class="badge bo">ID verloopt binnen 3 mnd</span>';
     h += m.id_origineel_gezien_op ? '<br><span class="badge bg">Origineel gezien ' + kort(m.id_origineel_gezien_op) + '</span>' : (m.id_gecontroleerd_op && m.status !== 'uit_dienst' ? '<br><span class="badge boat">Origineel nog niet gezien</span>' : '');
@@ -65,6 +71,7 @@
       vulOpties('nm-duur', r.duren); urenAan();
     }
     tekenLijst();
+    if (r.verblijfFout) A().toast('De verblijfsdocumenten konden niet worden gecontroleerd', 'err');
   }
   async function aanmaken(preview) {
     if (bezig) return; bezig = true; melding('', '');
@@ -140,10 +147,11 @@
       + '<div class="fr"><div class="fg"><label>Duur</label><select id="nma-duur">' + opt(data.duren, a.duur || 'bepaald') + '</select></div><div class="fg"><label>Einddatum <span style="color:#888;font-weight:400">(standaard 7 maanden)</span></label><input type="date" id="nma-eind" value="' + esc(a.einddatum || '') + '"></div></div>'
       + '<button class="btn bd bsm" data-nmc="aanbod" type="button">Aanbod opslaan</button></div></details>';
     g('nm-contract').innerHTML = '<div class="cm-kop">Contract voor ' + esc(m.naam) + '</div><div class="alert grijs" style="margin:0 0 10px;font-size:.82rem">' + esc(f) + (a.startdatum ? ' · start ' + kort(a.startdatum) : '') + (a.vorm === 'oproep' ? ' · oproep' : a.uren ? ' · ' + a.uren + ' u/wk' : '') + '. Adres en geboortedatum komen uit stap 1 van de wizard.'
-      + (ontbreekt ? '<br><strong>Vul eerst functie, startdatum en contractvorm in het aanbod in (de medewerker zelf kan dat niet).</strong>' : '') + '</div>' + aanbodHtml
-      + '<div class="fr">' + (sla ? '<div class="fg"><label>Uurloon <span style="color:#888;font-weight:400">(leeg = CAO Horeca-tabel op leeftijd)</span></label><input type="text" id="nmc-uurloon" placeholder="automatisch"></div>' : '<div class="fg"><label>Bruto maandsalaris (fulltime) <span style="color:#c0392b">verplicht</span></label><input type="text" id="nmc-bedrag" value="' + esc(a.bedrag || '') + '" placeholder="bijv. 3250"></div>')
+      + (ontbreekt ? '<br><strong>Vul eerst functie, startdatum en contractvorm in het aanbod in (de medewerker zelf kan dat niet).</strong>' : '') + '</div>'
+      + (m.verblijf && m.verblijf.blokkade.length ? '<div class="alert rood" style="margin:0 0 10px;font-size:.82rem"><strong>Niet versturen.</strong> ' + m.verblijf.blokkade.map(function (x) { return esc(x.label + ': ' + x.tekst); }).join('<br>') + '</div>' : '') + aanbodHtml
+      + '<div class="fr">' + (sla ? '<div class="fg"><label>Uurloon <span style="color:#888;font-weight:400">(leeg = automatisch op leeftijd en startdatum)</span></label><input type="text" id="nmc-uurloon" placeholder="automatisch"></div>' : '<div class="fg"><label>Bruto maandsalaris (fulltime) <span style="color:#c0392b">verplicht</span></label><input type="text" id="nmc-bedrag" value="' + esc(a.bedrag || '') + '" placeholder="' + (m.bedragBekend && !a.bedrag ? 'vastgelegd (afgeschermd)' : 'bijv. 3250') + '"></div>')
       + '<div class="fg"><label>Proeftijd (maanden) <span style="color:#888;font-weight:400">(leeg = wettelijk)</span></label><input type="number" id="nmc-proef" min="0" max="2"></div></div>'
-      + '<div class="fr"><div class="fg"><label>Duur (maanden, bij bepaalde tijd)</label><select id="nmc-maanden"><option value="7">7</option><option value="12">12</option><option value="16">16</option></select></div>'
+      + '<div class="fr"><div class="fg"><label>Duur</label><select id="nmc-maanden"' + (a.duur === 'onbepaald' ? ' disabled' : '') + '><option value="">' + (a.duur === 'onbepaald' ? 'Onbepaalde tijd' : a.einddatum ? 'Volgens aanbod (t/m ' + kort(a.einddatum) + ')' : 'Standaard (7 maanden)') + '</option>' + (a.duur === 'onbepaald' ? '' : '<option value="7">7 maanden</option><option value="12">12 maanden</option><option value="16">16 maanden</option>') + '</select></div>'
       + '<div class="fg"><label>Ondertekening werkgever</label><select id="nmc-teken"><option value="jop">Handtekening i.o. Jop</option><option value="uit">Niet digitaal</option></select></div></div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bd" data-nmc="voorbeeld" type="button">📄 Voorbeeld-PDF</button><button class="btn bp" data-nmc="test" type="button">🧪 TESTcontract naar mezelf</button><button class="btn bd" data-nmc="echt" type="button">✉️ Verstuur aan de medewerker</button></div>'
       + (m.status === 'contract_verstuurd' ? '<label style="display:block;margin-top:8px;font-size:.8rem"><input type="checkbox" id="nmc-opnieuw"> Contract is al verstuurd: opnieuw versturen</label>' : '')
@@ -159,11 +167,19 @@
   async function contractActie(soort) {
     if (soort === 'aanbod') return aanbodOpslaan();
     var o = { id: cId, bedrag: (g('nmc-bedrag') || {}).value, uurloon: (g('nmc-uurloon') || {}).value, proeftijd: g('nmc-proef').value, maanden: g('nmc-maanden').value, teken: g('nmc-teken').value, opnieuw: !!(g('nmc-opnieuw') && g('nmc-opnieuw').checked) };
+    if (soort === 'echt') {
+      var hm = data.medewerkers.filter(function (x) { return x.id === cId; })[0], blok = hm && hm.verblijf ? hm.verblijf.blokkade : [];
+      if (blok.length) {
+        var vr = prompt('NIET VERSTUREN\n\n' + blok.map(function (x) { return x.label + ': ' + x.tekst; }).join('\n') + '\n\nKlopt het formulier niet? Annuleer en stuur het indienstformulier retour.\nToch versturen? Vul de reden in (minimaal 10 tekens, komt in het logboek):');
+        if (!vr || vr.trim().length < 10) { cMelding('rood', 'Contract niet verstuurd.'); return; }
+        o.verblijfReden = vr.trim();
+      }
+    }
     if (soort === 'echt' && !confirm('Het contract nu écht naar de medewerker sturen?')) return;
     var r = await A().api('/api/nieuwe-medewerker', Object.assign(o, { actie: soort === 'voorbeeld' ? 'contract-voorbeeld' : 'contract-versturen', test: soort === 'test' }));
     if (!r.success) { cMelding('rood', r.bericht || 'Mislukt'); return; }
     var tekst = (r.bericht ? r.bericht + ' ' : '') + r.samenvatting + (r.loon && r.loon.bron ? ' · loon: ' + r.loon.bron : '') + (r.let_op && r.let_op.length ? ' · Let op: ' + r.let_op.join(' ') : '');
-    cMelding(r.let_op && r.let_op.length ? 'oranje' : 'groen', tekst);
+    cMelding(r.verblijfBlokkade ? 'rood' : r.let_op && r.let_op.length ? 'oranje' : 'groen', tekst);
     if (soort === 'voorbeeld' && r.pdf) { var bin = atob(r.pdf), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); window.open(URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), '_blank'); }
     if (soort !== 'voorbeeld') { A().toast(r.bericht, 'ok'); await laad(); }
   }

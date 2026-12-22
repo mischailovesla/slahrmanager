@@ -112,18 +112,19 @@ async function geefAkkoord(r, soort, door) {
 // Geeft alleen harde "nee"-signalen terug (arbeid niet toegestaan, TWV nodig, verblijfsdocument verlopen); leeg = geen bezwaar gevonden
 // of (nog) geen formulier. 'bekend' zegt of er een formulier is gevonden, zodat de aanroeper dat kan melden.
 const HARD = ['wav-niet', 'wav-twv', 'wav-verlopen'];
-function verblijfBlokkadeUit(formulieren, naam, email, nu) {
+// v0.67.9: start (dd-mm-jjjj, optioneel) = startdatum uit het aanbod, gaat vóór die in het formulier; 'aandacht' = signalen die niet blokkeren.
+function verblijfBlokkadeUit(formulieren, naam, email, nu, start) {
   nu = nu || new Date(); const em = String(email || '').trim().toLowerCase(), nn = normNaam(naam);
   const refs = Object.keys(formulieren || {});   // nieuwste eerst (zie laadFormulieren)
   const ref = refs.find(k => { const f = formulieren[k], g = f && f.gegevens; return g && em && String(g.email || '').trim().toLowerCase() === em; })
     || refs.find(k => { const f = formulieren[k]; return f && f.gegevens && normNaam(f.naam) === nn; });
-  if (!ref) return { bekend: false, redenen: [] };
-  const g = formulieren[ref].gegevens, s = [];
+  if (!ref) return { bekend: false, redenen: [], aandacht: [] };
+  const g = Object.assign({}, formulieren[ref].gegevens, start ? { datumIndienst: start } : {}), s = [];
   if (g.nationaliteit && g.euer === false) verblijfSignalen(g, (soort, ernst, label, tekst) => s.push({ soort, label, tekst }), nu);
-  return { bekend: true, redenen: s.filter(x => HARD.includes(x.soort)) };
+  return { bekend: true, redenen: s.filter(x => HARD.includes(x.soort)), aandacht: s.filter(x => !HARD.includes(x.soort)) };
 }
-async function verblijfBlokkade(naam, email) {
-  try { return verblijfBlokkadeUit(await laadFormulieren(), naam, email, new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' }))); }
-  catch (e) { console.warn('verblijfBlokkade:', e.message); return { bekend: false, redenen: [], fout: true }; }
+async function verblijfBlokkade(naam, email, start) {
+  try { return verblijfBlokkadeUit(await laadFormulieren(), naam, email, new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' })), start); }
+  catch (e) { console.warn('verblijfBlokkade:', e.message); return { bekend: false, redenen: [], aandacht: [], fout: true }; }
 }
 module.exports = { controleerMet, controleer, laadFormulieren, blokkeert, geefAkkoord, verblijfBlokkade, verblijfBlokkadeUit };

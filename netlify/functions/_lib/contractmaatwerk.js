@@ -80,8 +80,10 @@ function lees(p) {
   p = p || {};
   const start = parseDatum(p.startdatum);
   const soort = p.soort === 'onbepaald' ? 'onbepaald' : 'bepaald';
-  const maanden = parseInt(p.maanden, 10) || 0;
+  let maanden = parseInt(p.maanden, 10) || 0;
   const eind = soort === 'bepaald' ? (parseDatum(p.einddatum) || (start && maanden ? eindVan(start, maanden) : null)) : null;
+  // v0.67.9: past de duur niet bij de einddatum, dan telt de einddatum en noemt het contract geen aantal maanden (nooit twee verschillende afspraken)
+  if (maanden && start && eind && eindVan(start, maanden).getTime() !== eind.getTime()) maanden = 0;
   const f = (x, i) => {
     x = x || {};
     return { van: i === 0 ? start : parseDatum(x.van), tot: parseDatum(x.tot), vorm: x.vorm === 'oproep' ? 'oproep' : 'vast', uren: getal(x.uren), loon: x.loon === 'uur' ? 'uur' : 'maand', bedrag: x.bedrag };

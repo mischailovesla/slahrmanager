@@ -92,6 +92,12 @@ module.exports = {
     pct: { 15: 35, 16: 45, 17: 55, 18: 65, 19: 75, 20: 85, 21: 100 },
     vakkracht: { 18: 80, 19: 90, 20: 100 }              // vakkracht: % van het eigen functiegroep-basisloon
   },
+  // v0.67.9: wettelijk minimum(jeugd)loon per uur (bron: rijksoverheid.nl). Contracten nemen het hoogste van de cao-tabel en dit minimum,
+  // op basis van de STARTDATUM. Bijwerken per 1 januari en 1 juli; 'tot' = laatste dag waarvoor het bedrag bekend is.
+  MINIMUMLOON: [
+    { vanaf: '2026-07-01', tot: '2026-12-31', uur: { 15: 4.50, 16: 5.17, 17: 5.92, 18: 7.50, 19: 8.99, 20: 11.99, 21: 14.99 } },
+    { vanaf: '2027-01-01', tot: '2027-06-30', uur: { 15: 4.59, 16: 6.12, 17: 7.65, 18: 9.56, 19: 11.47, 20: 13.38, 21: 15.29 } }
+  ],
   WINKELMAIL_PROEF: 'mischa@ilovesla.com',   // v0.28.0: proefstand winkelmail → alles hierheen
   KETEN_LOOPTIJDEN_MAANDEN: [7, 12, 16],
   // Fase 4c: contractverlenging als proces — vanaf 60 dagen vóór het einde een besluit vragen, uiterlijk 35 dagen vóór het einde

@@ -20,6 +20,19 @@ const CM = require('./_lib/contractmaatwerk');
 const P = require('./_lib/pdf');
 const D = require('./_lib/datum');
 const I = require('./_lib/indienst');
+const IC = require('./_lib/indienstcontrole');
+const SI = require('./_lib/salarisinzage');
+
+// v0.67.9: startdatum uit het aanbod als dd-mm-jjjj (vorm van het indienstformulier), voor de controle van het verblijfsdocument
+const startNL = r => N.nlDatum((r.aanbod || {}).startdatum);
+const vbTekst = lijst => lijst.map(x => x.label + ' - ' + x.tekst).join(' | ');
+// Salaris afschermen, zelfde regel als Contract op maat (_lib/salarisinzage.js)
+function schermAf(uit, magZien) {
+  if (magZien) return uit;
+  if (uit.samenvatting) uit.samenvatting = SI.verberg(uit.samenvatting);
+  if (uit.loon) uit.loon = { soort: uit.loon.soort, bron: '', bedrag: '' };
+  return uit;
+}
 
 // Contract opbouwen uit het record + de gegevens uit de wizard. Geeft { f, b, png } of gooit een fout met uitleg.
 async function contractBouwen(r, p) {
@@ -67,19 +80,27 @@ async function stuur(r, door, herinnering) {
   return { resendId, sheetFout };
 }
 
-function openbaar(r) {
-  return { id: r.id, naam: N.naamVan(r), voornaam: r.voornaam, tussenvoegsel: r.tussenvoegsel, achternaam: r.achternaam, email: r.email, taal: r.taal, winkel: r.winkel_code, aanbod: r.aanbod || {},
+function openbaar(r, magZien, formulieren) {
+  const aanbod = Object.assign({}, r.aanbod || {}), bedragBekend = !!aanbod.bedrag; if (!magZien) delete aanbod.bedrag;
+  let verblijf = null;
+  if (formulieren) {
+    const vb = IC.verblijfBlokkadeUit(formulieren, N.naamVan(r), r.email, new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' })), startNL(r));
+    if (vb.redenen.length || vb.aandacht.length) verblijf = { blokkade: vb.redenen, aandacht: vb.aandacht };
+  }
+  return { bedragBekend, verblijf, id: r.id, naam: N.naamVan(r), voornaam: r.voornaam, tussenvoegsel: r.tussenvoegsel, achternaam: r.achternaam, email: r.email, taal: r.taal, winkel: r.winkel_code, aanbod,
     status: r.status, voortgang: r.voortgang, id_type: r.id_type, id_bestanden: (r.id_bestanden || []).map(b => ({ key: b.key, naam_orig: b.naam_orig, bytes: b.bytes, mime: b.mime })),
     id_ontvangen_op: r.id_ontvangen_op, uitgenodigd_op: r.uitgenodigd_op, laatste_herinnering: r.laatste_herinnering, aantal_herinneringen: r.aantal_herinneringen || 0, gegevens_binnen_op: r.gegevens_binnen_op, aangemaakt_door: r.aangemaakt_door,
     id_geldig_tot: r.id_geldig_tot, id_verloop: ID.verloopStatus(r.id_geldig_tot), id_gecontroleerd_op: r.id_gecontroleerd_op, id_gecontroleerd_door: r.id_gecontroleerd_door, id_origineel_gezien_op: r.id_origineel_gezien_op,
-    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, contract_verstuurd_op: r.contract_verstuurd_op, contract_getekend_op: r.contract_getekend_op, contract_samenvatting: r.contract_samenvatting, id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
+    id_retour_reden: r.id_retour_reden, uit_dienst_op: r.uit_dienst_op, id_bewaren_tot: r.id_bewaren_tot, contract_verstuurd_op: r.contract_verstuurd_op, contract_getekend_op: r.contract_getekend_op, contract_samenvatting: magZien ? r.contract_samenvatting : SI.verberg(r.contract_samenvatting), id_opruimen: !!(r.id_bestanden || []).length && ID.opruimenKan(r.id_bewaren_tot) };
 }
 
 exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
   const meta = { winkels: N.WINKELS(), functies: N.FUNCTIES, vormen: N.VORMEN, duren: N.DUREN };
   if (event.httpMethod === 'GET') {
     const rijen = await N.synchroniseer(await N.lijst(false));
-    return Object.assign({ medewerkers: rijen.map(openbaar) }, meta);
+    const magZien = await SI.mag(g.email);
+    let formulieren = null; try { if (rijen.length) formulieren = await IC.laadFormulieren(); } catch (e) { console.warn('verblijf in lijst:', e.message); }
+    return Object.assign({ medewerkers: rijen.map(r => openbaar(r, magZien, formulieren)), salarisInzage: magZien, verblijfFout: rijen.length > 0 && !formulieren }, meta);
   }
   if (event.httpMethod !== 'POST') throw new Error('Gebruik GET of POST');
   const p = body(event), actie = p.actie || 'aanmaken';
@@ -114,7 +135,7 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     const bad = Object.keys(v.fouten).filter(k => k === 'winkel' || k === 'taal' || k.indexOf('aanbod.') === 0);
     if (bad.length) throw new Error('Controleer: ' + N.foutenTekst(Object.fromEntries(bad.map(k => [k, v.fouten[k]]))));
     await N.bijwerken(r.id, { aanbod: v.schoon.aanbod, winkel_code: v.schoon.winkel, taal: v.schoon.taal });
-    await logActie({ door: g.email, actie: 'wijzig', bron: 'medewerker', veld: 'aanbod', naam, nieuw: JSON.stringify(v.schoon.aanbod).slice(0, 300), details: 'winkel ' + v.schoon.winkel + ' · ' + v.schoon.taal });
+    await logActie({ door: g.email, actie: 'wijzig', bron: 'medewerker', veld: 'aanbod', naam, nieuw: JSON.stringify(Object.assign({}, v.schoon.aanbod, { bedrag: undefined })).slice(0, 300), details: 'winkel ' + v.schoon.winkel + ' · ' + v.schoon.taal });
     return { bericht: 'Aanbod van ' + naam + ' bijgewerkt.' };
   }
   if (actie === 'intrekken') {
@@ -182,11 +203,20 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     const test = !!p.test;
     if (actie === 'contract-versturen' && !test && !['gecontroleerd', 'contract_verstuurd'].includes(r.status)) throw new Error('Controleer eerst de ID-kopie (status "Gecontroleerd") voordat je het echte contract verstuurt. Testen naar jezelf kan altijd.');
     if (actie === 'contract-versturen' && !test && r.status === 'contract_verstuurd' && !p.opnieuw) throw new Error('Het contract is al verstuurd. Vink "opnieuw versturen" aan als je het echt nog een keer wilt sturen.');
+    const magZien = await SI.mag(g.email), echt = actie === 'contract-versturen' && !test;
+    // Een al vastgelegd maandbedrag is niet via een voorbeeld of test op te vragen zonder salarisinzage
+    if (!magZien && !echt && !p.bedrag && (r.aanbod || {}).bedrag && (r.aanbod || {}).vorm !== 'oproep') await SI.eis(g.email, 'Dit contract');
+    // v0.67.9: Wet arbeid vreemdelingen, zelfde blokkade als Contract op maat. Lukt de controle niet, dan gaat er geen echt contract uit.
+    const vb = await IC.verblijfBlokkade(naam, r.email, startNL(r)), reden = String(p.verblijfReden || '').trim();
+    if (echt && (vb.fout || !vb.bekend)) throw new Error('Het verblijfsdocument kon niet worden gecontroleerd (indienstformulier niet gevonden of niet leesbaar). Het contract is niet verstuurd; probeer het opnieuw.');
+    if (echt && vb.redenen.length && reden.length < 10) throw new Error('Niet versturen: volgens het indienstformulier mag ' + naam + ' niet (zonder tewerkstellingsvergunning) bij SLA werken. ' + vbTekst(vb.redenen) + ' Klopt dat niet? Laat het formulier retour sturen. Wil je toch versturen, vul dan een reden in (minimaal 10 tekens); die komt in het logboek.');
     const { f, b, png } = await contractBouwen(r, Object.assign({}, p, { test }));
     const pdf = await P.maakOpgemaakteBrief(b.tekst, { titel: b.titel, handtekening: png });
     const bestandsnaam = 'Arbeidsovereenkomst_' + D.veiligeNaam(b.c.naam) + '.pdf';
-    const info = { samenvatting: b.samenvatting, let_op: b.let_op, loon: f.loon, proeftijd: f.proeftijd, einddatum: f.einddatum };
-    if (actie === 'contract-voorbeeld') { await logActie({ door: g.email, actie: 'document', bron: 'medewerker', veld: 'contract-voorbeeld', naam, details: b.samenvatting }); return Object.assign({ pdf: pdf.toString('base64'), bestandsnaam }, info); }
+    const let_op = (vb.redenen.length ? ['NIET VERSTUREN: ' + vbTekst(vb.redenen)] : []).concat(vb.fout ? ['Het verblijfsdocument kon niet worden gecontroleerd.'] : [], vb.aandacht.map(x => x.label + ': ' + x.tekst), f.let_op || [], b.let_op || []);
+    const info = schermAf({ samenvatting: b.samenvatting, let_op, loon: f.loon, proeftijd: f.proeftijd, einddatum: f.einddatum, verblijfBlokkade: vb.redenen.length > 0 }, magZien);
+    const logSamenvatting = SI.verberg(b.samenvatting);   // het logboek is voor iedereen van HR leesbaar
+    if (actie === 'contract-voorbeeld') { await logActie({ door: g.email, actie: 'document', bron: 'medewerker', veld: 'contract-voorbeeld', naam, details: logSamenvatting }); return Object.assign({ pdf: pdf.toString('base64'), bestandsnaam }, info); }
     const to = test ? g.email : r.email;
     const cmod = require('./contract-maatwerk'), link = require('./_lib/uploads').uploadLink('contract', b.c.naam);
     const subject = (test ? '[TEST] ' : '') + 'Je arbeidsovereenkomst bij ' + b.c.bv + ' - graag ondertekenen';
@@ -197,8 +227,9 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     try { await require('./_lib/ondertekening').aanmaken({ soort: 'contract', type: 'contract-maatwerk', titel: (test ? '[TEST] ' : '') + b.titel, naam: b.c.naam, email: to, rij, taal: 'NL', pdf, door: g.email }); }
     catch (e) { console.warn('ondertekening aanmaken:', e.message); }
     await M.logMail({ door: g.email, bron: 'medewerker-contract', type: test ? 'contract-test' : 'contract', naar: to, naam: b.c.naam, onderwerp: subject, taal: 'NL', rij, resend_id: resendId });
-    await logActie({ door: g.email, actie: 'mail', bron: 'medewerker', veld: test ? 'contract-test' : 'contract', rij, naam, nieuw: to, details: b.samenvatting });
-    if (!test) await N.bijwerken(r.id, { aanbod: Object.assign({}, r.aanbod || {}, f.p.bedrag && f.p.vorm !== 'oproep' ? { bedrag: String(f.p.bedrag) } : {}), status: 'contract_verstuurd', contract_rij: rij, contract_verstuurd_op: new Date().toISOString(), contract_samenvatting: b.samenvatting.slice(0, 300) });
+    await logActie({ door: g.email, actie: 'mail', bron: 'medewerker', veld: test ? 'contract-test' : 'contract', rij, naam, nieuw: to, details: logSamenvatting });
+    if (echt && vb.redenen.length) await logActie({ door: g.email, actie: 'wijzig', bron: 'medewerker', veld: 'verblijf-blokkade-genegeerd', rij, naam, nieuw: reden.slice(0, 200), details: 'Contract verstuurd ondanks verblijfssignaal: ' + vbTekst(vb.redenen) });
+    if (!test) await N.bijwerken(r.id, { aanbod: Object.assign({}, r.aanbod || {}, { einddatum: f.einddatum || '' }, f.p.bedrag && f.p.vorm !== 'oproep' ? { bedrag: String(f.p.bedrag) } : {}), status: 'contract_verstuurd', contract_rij: rij, contract_verstuurd_op: new Date().toISOString(), contract_samenvatting: b.samenvatting.slice(0, 300) });
     return Object.assign({ bericht: test ? 'TESTcontract verstuurd naar ' + to + ' (jezelf). Open de mail, onderteken met de link en kijk of alles klopt. De status van ' + naam + ' is niet gewijzigd.' : 'Contract verstuurd naar ' + to + ' (met link om digitaal te ondertekenen).' }, info);
   }
   if (actie === 'id-bekijken') {

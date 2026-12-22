@@ -75,14 +75,14 @@ const NC = require('../netlify/functions/_lib/nieuwcontract.js'), CM = require('
 const gv = { adres: 'Teststraat 1', postcode: '1234 AB', woonplaats: 'Amsterdam', geboortedatum: '11-06-2001' };
 const rec = (aanbod, extra) => Object.assign({ voornaam: 'Test', achternaam: 'Persoon', email: 't@x.nl', taal: 'NL', winkel_code: 'KP', aanbod }, extra);
 // CAO-uurloon naar leeftijd (21+ = 100%, 18 = 65%, 14 bestaat niet)
-assert.strictEqual(NC.caoUurloon('11-06-2001', new Date(2027, 0, 4)).bedrag, 14.99); assert.strictEqual(NC.caoUurloon('11-06-2008', new Date(2027, 0, 4)).pct, 65); assert.strictEqual(NC.caoUurloon('11-06-2013', new Date(2027, 0, 4)).bedrag, 0);
+assert.strictEqual(NC.caoUurloon('11-06-2001', new Date(2027, 0, 4)).bedrag, 15.29); assert.strictEqual(NC.caoUurloon('11-06-2001', new Date(2026, 11, 28)).bedrag, 14.99); assert.strictEqual(NC.caoUurloon('11-06-2008', new Date(2027, 0, 4)).pct, 65); assert.strictEqual(NC.caoUurloon('11-06-2013', new Date(2027, 0, 4)).bedrag, 0);
 assert.strictEqual(NC.leeftijdOp('04-01-2006', new Date(2027, 0, 4, 12)), 21); assert.strictEqual(NC.leeftijdOp('05-01-2006', new Date(2027, 0, 4, 12)), 20);
 // proeftijd wettelijk
 assert.strictEqual(NC.proeftijdVoor('bepaald', new Date(2027, 0, 4), new Date(2027, 5, 30)), 0); assert.strictEqual(NC.proeftijdVoor('bepaald', new Date(2027, 0, 4), new Date(2027, 7, 3)), 1); assert.strictEqual(NC.proeftijdVoor('onbepaald'), 2);
 // Sla maker: oproep, CAO-uurloon, bouwt zonder fouten, naam/adres uit de wizard
 let f = NC.formulier(rec({ functie: 'SLA_MAKER', startdatum: '2027-01-04', vorm: 'oproep', duur: 'bepaald', uren: '0' }), gv, {});
-assert.deepStrictEqual(f.fouten, []); assert.strictEqual(f.p.bedrag, '14.99'); assert.strictEqual(f.p.loonsoort, 'uur'); assert.strictEqual(f.p.basis, 'slamaker'); assert.strictEqual(f.proeftijd, 1);
-let b = CM.bouw(f.p); assert.deepStrictEqual(b.fouten, [], JSON.stringify(b.fouten)); assert.ok(/14,99/.test(b.samenvatting) && /Test Persoon/.test(b.tekst) && /Teststraat 1/.test(b.tekst));
+assert.deepStrictEqual(f.fouten, []); assert.strictEqual(f.p.bedrag, '15.29'); assert.strictEqual(f.p.loonsoort, 'uur'); assert.strictEqual(f.p.basis, 'slamaker'); assert.strictEqual(f.proeftijd, 1);
+let b = CM.bouw(f.p); assert.deepStrictEqual(b.fouten, [], JSON.stringify(b.fouten)); assert.ok(/15,29/.test(b.samenvatting) && /Test Persoon/.test(b.tekst) && /Teststraat 1/.test(b.tekst));
 // Store Manager: maandbedrag verplicht, vaste uren
 f = NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-04', vorm: 'vaste_uren', duur: 'onbepaald', uren: '38' }), gv, {});
 assert.ok(f.fouten.some(x => /maandsalaris/.test(x)));
@@ -99,4 +99,14 @@ v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SLA_MAKER', startda
 v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SLA_MAKER', startdatum: '2027-01-31', vorm: 'oproep', duur: 'bepaald' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '2027-08-30');
 v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SM', startdatum: '2026-12-21', vorm: 'vaste_uren', uren: '38', duur: 'onbepaald' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '');
 v = N.valideer(Object.assign({}, goed, { aanbod: { functie: 'SLA_MAKER', startdatum: '2026-12-21', vorm: 'oproep', duur: 'bepaald', einddatum: '2027-03-31' } }), nu); assert.strictEqual(v.schoon.aanbod.einddatum, '2027-03-31');
+// v0.67.9: minimumloon op de startdatum, per leeftijd; te laag handmatig bedrag geweigerd; tabel na 30-6-2027 onbekend
+const ub = (jaar, start) => NC.caoUurloon('01-01-' + jaar, start || new Date(2027, 0, 4, 12)).bedrag;
+assert.deepStrictEqual([2007, 2008, 2009, 2010].map(j => ub(j)), [13.38, 11.47, 9.74, 8.24]);
+const oproep = { functie: 'SLA_MAKER', startdatum: '2027-01-11', vorm: 'oproep', duur: 'bepaald', uren: '0', einddatum: '2027-08-10' };
+assert.ok(NC.formulier(rec(oproep), gv, { uurloon: '14,99' }).fouten.some(x => /minimumloon/.test(x))); assert.deepStrictEqual(NC.formulier(rec(oproep), gv, { uurloon: '15,50' }).fouten, []); assert.ok(NC.formulier(rec(oproep), gv, { uurloon: 'abc' }).fouten.length);
+assert.ok(NC.formulier(rec(Object.assign({}, oproep, { startdatum: '2027-07-01', einddatum: '' })), gv, {}).let_op.length); assert.strictEqual(NC.formulier(rec(oproep), gv, {}).let_op.length, 0);
+// v0.67.9: duur en einddatum altijd gelijk
+const duur = (a, o) => { const x = NC.formulier(rec(Object.assign({}, oproep, a)), gv, o || {}); return (CM.bouw(x.p).tekst.match(/bepaalde tijd( voor de duur van \d+ maanden)? en eindigt derhalve van rechtswege op ([\d-]+)/) || []).slice(1).map(s => (s || '').trim()); };
+assert.deepStrictEqual(duur({}), ['voor de duur van 7 maanden', '10-08-2027']); assert.deepStrictEqual(duur({}, { maanden: '12' }), ['voor de duur van 12 maanden', '10-01-2028']); assert.deepStrictEqual(duur({}, { maanden: '16' }), ['voor de duur van 16 maanden', '10-05-2028']);
+assert.deepStrictEqual(duur({ einddatum: '2028-01-10' }), ['voor de duur van 12 maanden', '10-01-2028']); assert.deepStrictEqual(duur({ einddatum: '2027-09-15' }), ['', '15-09-2027']);
 console.log('nieuwemw tests OK');

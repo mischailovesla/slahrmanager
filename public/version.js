@@ -2,6 +2,12 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.9', datum: '22-12-2026', titel: 'Nieuwe medewerker: contract veiliger', punten: [
+    '<b>Verblijfsdocument</b>: mag iemand volgens het indienstformulier niet werken, dan zie je dat rood in de lijst en kan het contract niet weg. Toch versturen kan alleen met een reden, die in het logboek komt.',
+    '<b>Uurloon 2027</b>: het contract gebruikt minimaal het wettelijk minimumloon dat geldt op de <b>startdatum</b> (21+ is per 1 januari € 15,29). Een lager bedrag invullen kan niet meer.',
+    '<b>Duur en einddatum</b> spreken elkaar niet meer tegen. Kies je 12 of 16 maanden, dan schuift de einddatum mee. Ook in <b>Contract op maat</b> noemt het contract alleen een aantal maanden als dat klopt met de einddatum.',
+    '<b>Salarissen</b> bij Nieuwe medewerker zijn alleen zichtbaar voor de personen met salarisinzage, net als bij Contract op maat.'
+  ] },
   { nummer: '0.67.8', datum: '22-12-2026', titel: 'Loonadministratie: vastloner met meeruren (Lennon)', punten: [
     '<b>Lennon Spaapen</b> (12-uurscontract) staat nu bij de <b>vastloners</b>: haar contracturen gaan mee in de aanlevering van de 18e, samen met de andere vastloners.',
     'In de <b>uurloners-uitdraai</b> (6e) en de Excel staan ook <b>al haar gewerkte uren</b>, met een <b>*</b> achter haar naam en een voetnoot. Mahdia rekent zelf de meeruren uit (gewerkt min contracturen).',

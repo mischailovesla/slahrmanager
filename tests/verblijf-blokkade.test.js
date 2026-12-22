@@ -17,4 +17,8 @@ assert.deepStrictEqual(soorten(verblijfBlokkadeUit(F, 'Oud Document', '', nu)), 
 assert.strictEqual(verblijfBlokkadeUit(F, 'Vrij Persoon', 'vrij@example.com', nu).redenen.length, 0, 'vrij toegestaan: geen blokkade (wel controle-signaal)');
 assert.strictEqual(verblijfBlokkadeUit(F, 'Europeaan', 'eu@example.com', nu).redenen.length, 0, 'EU: geen blokkade');
 const onbekend = verblijfBlokkadeUit(F, 'Niemand', 'niemand@example.com', nu); assert.ok(!onbekend.bekend && !onbekend.redenen.length, 'geen formulier: geen blokkade, wel bekend=false');
+// v0.67.9: startdatum uit het aanbod telt (document geldig tot 06-09-2027), en niet-blokkerende signalen in 'aandacht'
+F['sb:6:indienst'] = form('Later Start', 'later@example.com', { type: 'vergunning', arbeid: 'vrij', geldigTot: '01-03-2027' });
+assert.strictEqual(verblijfBlokkadeUit(F, 'Later Start', '', nu).redenen.length, 0); assert.deepStrictEqual(soorten(verblijfBlokkadeUit(F, 'Later Start', '', nu, '01-04-2027')), ['wav-verlopen']);
+assert.ok(verblijfBlokkadeUit(F, 'Vrij Persoon', 'vrij@example.com', nu).aandacht.some(x => x.soort === 'wav-echt'));
 console.log('verblijf-blokkade tests OK');
