@@ -68,4 +68,9 @@ function vindKolommen(headerRij, specs) {
   return res;
 }
 
-module.exports = { duurTekst, naamPast, normNaam, parseNLDatum, dagenTot, vandaagNL, toDownloadUrl, vindKolommen };
+// v0.67.14: datum (jjjj-mm-dd) n dagen verschuiven; leeg/ongeldig blijft leeg
+function isoPlus(s, n) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m && m[1] !== '0000' ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10) : ''; }
+// Eén maand eerder (aanzegtermijn): 31-12 wordt 30-11, niet 01-12
+function maandEerder(d) { const l = new Date(d.getFullYear(), d.getMonth(), 0); return new Date(l.getFullYear(), l.getMonth(), Math.min(d.getDate(), l.getDate())); }
+
+module.exports = { isoPlus, maandEerder, duurTekst, naamPast, normNaam, parseNLDatum, dagenTot, vandaagNL, toDownloadUrl, vindKolommen };

@@ -25,7 +25,17 @@ async function sbGet(pad) {
   if ([502, 503, 504].includes(r.status)) throw new Error('Shiftbase is tijdelijk niet bereikbaar (HTTP ' + r.status + '). Probeer het over een paar minuten opnieuw.');
   if (!r.ok) throw new Error('Shiftbase API fout: HTTP ' + r.status);
   const j = await r.json();
-  return j && j.data !== undefined ? j.data : j;
+  const d = j && j.data !== undefined ? j.data : j;
+  return pad === 'contracts' ? laatsteDag(d) : d;
+}
+// v0.67.14: de API geeft als einddatum van een contract de dag NA de laatste contractdag (Shiftbase-scherm 31-12-2026 = API 2027-01-01).
+// Hier, op één plek, terug naar de laatste contractdag. Alles in het dashboard werkt met die laatste dag. Terugschrijven: shiftbasenieuw.dagErna.
+function laatsteDag(lijst) {
+  const { isoPlus } = require('./util');
+  return Array.isArray(lijst) ? lijst.map(r => {
+    const c = (r && r.Contract) || r, e = c && isoPlus(c.enddate, -1); if (!e) return r;
+    const n = Object.assign({}, c, { enddate: e }); return r.Contract ? Object.assign({}, r, { Contract: n }) : n;
+  }) : lijst;
 }
 
 function isFlexTeam(t) {
@@ -74,7 +84,7 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
       const p = perUser[uid], l = (p.lijst || []).filter(x => x.sd).sort((a, b) => (a.sd < b.sd ? -1 : a.sd > b.sd ? 1 : 0));
       let maxEind = '', herstart = '';
       for (const x of l) {
-        if (maxEind && maxEind !== 'open' && x.sd > maxEind && (t(x.sd) - t(maxEind)) / 864e5 > gap) herstart = x.sd;
+        if (maxEind && maxEind !== 'open' && x.sd > maxEind && (t(x.sd) - t(maxEind)) / 864e5 - 1 > gap) herstart = x.sd;
         if (!x.ed) maxEind = 'open'; else if (maxEind !== 'open' && x.ed > maxEind) maxEind = x.ed;
       }
       p.herstart = herstart;
@@ -222,4 +232,4 @@ async function getBestanden(uid) {
   const rij = await sbGet('users/' + encodeURIComponent(uid) + '/files') || [];
   return rij.map(f => { const a = (f && f.Attachment) || f || {}; return { titel: String(a.title || a.name || a.filename || ''), type: String(a.content_type || ''), gemaakt: String(a.created || '') }; });
 }
-module.exports = { getBestanden, getMedewerkers, getVerlof, verwerk, sbGet, getContractenPerUser, getVertrokken, isoVandaag };
+module.exports = { laatsteDag, getBestanden, getMedewerkers, getVerlof, verwerk, sbGet, getContractenPerUser, getVertrokken, isoVandaag };

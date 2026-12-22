@@ -91,8 +91,12 @@ exports.handler = beveiligd('overzicht', async () => {
   let storeManagers = null;
   try { storeManagers = await require('./_lib/storemanagers').laad(); } catch (e) { console.warn('storemanagers:', e.message); }
 
+  // v0.68.0: lopende onboarding via 'Nieuwe medewerker', met de volgende stap
+  let onboarding = null;
+  try { onboarding = await require('./_lib/nieuwemw').onboardingOverzicht(iso(vandaag)); } catch (e) { console.warn('onboarding:', e.message); }
+
   return {
-    week, storeManagers, vandaag: iso(vandaag),
+    onboarding, week, storeManagers, vandaag: iso(vandaag),
     bijgewerkt: new Date().toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' }),
     stats: {
       loonTotaal: loon.length, loonOntvangen: loon.filter(d => d.ontvangen === 'Ja').length,

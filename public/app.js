@@ -447,7 +447,7 @@
     renderOvDelen();
   };
   // Overzicht v2 (v0.21): week-tijdlijn + dossier-pijplijn (tegels en takenlijst: renderTaken)
-  window.renderOvDelen = function () { renderWeek(); renderStoreManagers(); renderPijp(); renderKop(); renderOvDecl(); if (tkData) renderTegels(tkZichtbaar()); };
+  window.renderOvDelen = function () { renderWeek(); renderOnboarding(); renderStoreManagers(); renderPijp(); renderKop(); renderOvDecl(); if (tkData) renderTegels(tkZichtbaar()); };
   function ovDatum(s) { var m = String(s || '').match(/(\d{1,2})-(\d{1,2})-(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
   function dagenSinds(s) { var d = ovDatum(s); if (!d) return null; var n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((n - d) / 864e5); }
   function inWinkel(naam, email, winkel) { var w = winkelFilter(); if (!w) return true; if (winkel) return normN(winkel) === normN(w); return hoortBijWinkel(naam, email, w); }
@@ -474,6 +474,17 @@
       return '<div class="ov-wk" style="padding:5px 20px"><button class="ov-wk-naam" data-dos-naam="' + esc(x.naam) + '" data-dos-email="' + esc(x.email || '') + '">' + esc(x.naam) + '</button><span class="ov-wk-w">' + esc(x.winkel || '') + '</span>'
         + '<span style="flex-basis:100%;display:flex;gap:8px;align-items:center;font-size:.8rem;color:var(--grijs)">' + badge + '<span>' + periode + ' · ' + x.dagen + ' d</span></span></div>';
     }).join('') : (fout ? '' : '<div class="leeg grijs" style="padding:14px 20px">Geen vakantie ingepland of aangevraagd in de komende ' + sm.vakantieDagen + ' dagen.</div>'));
+  }
+  // v0.68.0: lopende onboarding met de volgende stap (rechterkolom, volgt het winkel-filter)
+  function renderOnboarding() {
+    var el = g('ov-onb'); if (!el || !ovData) return;
+    if (!ovData.onboarding) { el.innerHTML = '<div class="leeg grijs" style="padding:14px 20px">Kon niet worden geladen. Kijk bij Nieuwe medewerker.</div>'; g('ov-onb-pill').textContent = '-'; return; }
+    var l = ovData.onboarding.filter(function (x) { return inWinkel(x.naam, x.email, x.winkel); }), hr = l.filter(function (x) { return x.stap.wie === 'hr'; }).length;
+    g('ov-onb-pill').textContent = l.length + (hr ? ' · ' + hr + ' actie' + (hr === 1 ? '' : 's') : '');
+    el.innerHTML = l.length ? l.slice(0, 8).map(function (x) {
+      return '<div class="ov-onb-r ' + esc(x.stap.urgentie) + ' ' + esc(x.stap.wie) + '"><span class="tk-dot"></span><div class="ov-onb-t"><button class="ov-wk-naam" onclick="swT(\'nieuwemw\',\'Nieuwe medewerker\')">' + esc(x.naam) + '</button>'
+        + '<div class="ov-onb-s">' + esc([x.winkel, x.functie, x.start ? 'start ' + smDag(x.start) : 'geen startdatum'].filter(Boolean).join(' · ')) + '</div><div class="ov-onb-v">' + (x.stap.wie === 'hr' ? '→ ' : '') + esc(x.stap.tekst) + '</div></div></div>';
+    }).join('') + (l.length > 8 ? '<button class="tk-meer" onclick="swT(\'nieuwemw\',\'Nieuwe medewerker\')">+ ' + (l.length - 8) + ' meer</button>' : '') : '<div class="leeg grijs" style="padding:14px 20px">Geen lopende onboarding.</div>';
   }
   var WEEK_SOORT = { start: ['Start', 'bg'], laatste: ['Laatste werkdag', 'bdk'], proeftijd: ['Proeftijd eindigt', 'bb'], contract: ['Contract eindigt', 'bo'] };
   function renderWeek() {
@@ -2323,7 +2334,8 @@
   document.addEventListener('change', function (e) { if (e.target && e.target.name === 'vl-besluit') vlToon(); });
   window.vlPlus = function (mnd) {
     var e = String(g('vl-eind').value || '').split('-'); if (e.length !== 3) return;
-    var d = new Date(+e[0], +e[1] - 1 + mnd, +e[2] - 1); // nieuw contract start op de einddatum (zoals in Shiftbase) → einde = n maanden later min 1 dag
+    var s = new Date(+e[0], +e[1] - 1, +e[2] + 1), mx = new Date(s.getFullYear(), s.getMonth() + mnd + 1, 0).getDate(); // v0.67.14: nieuw contract start de dag ná de laatste contractdag
+    var d = new Date(s.getFullYear(), s.getMonth() + mnd, Math.min(s.getDate(), mx) - 1);
     g('vl-nieuwe-eind').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
   window.closeVerlenging = function () { g('vl-modal').classList.remove('open'); };
@@ -3872,7 +3884,7 @@
     { k: 'instroom', l: 'Instroom', i: '👋' },
     { k: 'mensen', l: 'Mensen & verzuim', i: '💬' },
     { k: 'uitstroom', l: 'Uitstroom & dossiers', i: '📦' },
-    { k: 'overig', l: 'Training & beheer', i: '⚙' }
+    { k: 'overig', l: 'Training & beheer', i: '⚙', achter: true } // v0.68.0: op de achtergrond: geen tegel, ingeklapt onderaan, telt niet mee bovenaan
   ];
   var tkThemaSel = null, tkOpenGroep = {};
   function tkThemaVan(t) {
@@ -3882,13 +3894,14 @@
     if (b === 'verblijf') return 'mensen'; // v0.35.3
     if (b === 'nieuwe-medewerkers' || b === 'loonheffing-herinneringen' || b === 'wizard-herinneringen' || b === 'korting-herinneringen' || (b === 'checklist' && /^Onboarding/.test(t.titel || ''))) return 'instroom';
     if (b === 'checkin' || b === 'verzuim' || b === 'gesprek' || b === 'mto-actie' || b === 'stille-afwezigen' || b === 'weekend-beschikbaarheid' || b === 'jeugd') return 'mensen';
+    if (b === 'mail-bounces' || b === 'offboarding') return 'uitstroom'; // v0.68.0: niet-aangekomen mail blijft zichtbaar
     if (b === 'ontslag-herinneringen' || b === 'dossier' || b === 'checklist') return 'uitstroom';
     if (b === 'teken-herinneringen') return 'mensen'; // v0.53.2
     return 'overig';
   }
   window.tkThema = function (k) { tkThemaSel = (!k || tkThemaSel === k) ? null : k; renderTaken(); var s = g('tk-sec'); if (tkThemaSel && s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   function tkZichtbaar() { var d = tkData, w = winkelFilter(); return d ? d.taken.filter(function (t) { return !w || !t.winkel || normN(t.winkel) === normN(w) || hoortBijWinkel(t.naam, t.email, w); }) : []; }
-  function tkTellen() { var a = { rood: 0, oranje: 0, grijs: 0 }; tkZichtbaar().forEach(function (t) { a[t.urgentie] = (a[t.urgentie] || 0) + 1; }); return a; }
+  function tkTellen() { var a = { rood: 0, oranje: 0, grijs: 0 }; tkZichtbaar().forEach(function (t) { if (t.bron !== 'loonronde' && tkThemaVan(t) === 'overig') return; a[t.urgentie] = (a[t.urgentie] || 0) + 1; }); return a; }
   // v0.44.1: advies van de store manager (proeftijd / verlenging) als eigen, altijd leesbare regel
   function tkAdvies(a) {
     if (!a || !a.label) return '';
@@ -3902,18 +3915,18 @@
   function tkOpDatum(a, b) { return tkSortDatum(a).localeCompare(tkSortDatum(b)) || RANG[a.urgentie] - RANG[b.urgentie]; }
   function renderTegels(alle) {
     var el = g('ov-tegels'); if (!el) return;
-    el.innerHTML = TK_THEMA.map(function (th) {
+    el.innerHTML = TK_THEMA.filter(function (th) { return !th.achter; }).map(function (th) {
       var lijst = alle.filter(function (t) { return tkThemaVan(t) === th.k; }).sort(function (a, b) { return RANG[a.urgentie] - RANG[b.urgentie]; });
-      if (th.k === 'overig' && !lijst.length) return '';
       var rood = lijst.filter(function (t) { return t.urgentie === 'rood'; }).length, eerste = lijst[0];
       // lopende dossiers (pijplijn) tellen mee in het onderschrift van Instroom en Uitstroom
       var dos = 0, f = function (l) { return (l || []).filter(function (r) { return inWinkel(r.naam, r.email); }).length; };
       if (ovData && th.k === 'instroom') dos = f(ovData.open.loonheffing);
+      var no = ovData && th.k === 'instroom' ? (ovData.onboarding || []).filter(function (x) { return inWinkel(x.naam, x.email, x.winkel); }).length : 0, onb = no ? (eerste || dos ? ' · ' : '') + no + ' in onboarding' : '';
       if (ovData && th.k === 'uitstroom') dos = f(ovData.open.ontslag) + f(ovData.open.overplaatsing) + f(ovData.open.sommatie);
       return '<button type="button" class="ov-tegel' + (rood ? ' heet' : lijst.length ? '' : dos ? ' rustig dos' : ' rustig') + (tkThemaSel === th.k ? ' sel' : '') + '" onclick="tkThema(\'' + th.k + '\')">'
         + '<div class="ov-tegel-kop"><span class="ov-tegel-i">' + th.i + '</span>' + esc(th.l) + '</div>'
         + '<div class="ov-tegel-n">' + lijst.length + (rood ? '<span class="ov-tegel-rood">' + rood + ' urgent</span>' : '') + '</div>'
-        + '<div class="ov-tegel-s">' + (eerste ? esc(tkNaam(eerste)) + ' — ' + esc(String(eerste.titel).replace(/ — .*/, '')) : (dos ? '' : 'Geen taken')) + (dos ? (eerste ? ' · ' : '') + dos + ' lopende dossier' + (dos === 1 ? '' : 's') : '') + '</div></button>';
+        + '<div class="ov-tegel-s">' + (eerste ? esc(tkNaam(eerste)) + ' — ' + esc(String(eerste.titel).replace(/ — .*/, '')) : (dos || no ? '' : 'Geen taken')) + (dos ? (eerste ? ' · ' : '') + dos + ' lopende dossier' + (dos === 1 ? '' : 's') : '') + onb + '</div></button>';
     }).join('');
   }
   function tkRij(t) {
@@ -3940,12 +3953,17 @@
     document.querySelectorAll('#tk-filter .tb').forEach(function (b) { b.classList.toggle('sel', b.getAttribute('data-tk') === tkFilter); });
     var th = TK_THEMA.filter(function (x) { return x.k === tkThemaSel; })[0];
     g('tk-titel').textContent = th ? th.l : 'Te doen'; g('tk-thema-wis').style.display = th ? '' : 'none';
-    g('tk-count').textContent = lijst.length;
+    g('tk-count').textContent = lijst.filter(function (t) { return tkThemaVan(t) !== 'overig'; }).length;
     var h = '';
     TK_THEMA.forEach(function (tt) {
       var groep = lijst.filter(function (t) { return tkThemaVan(t) === tt.k; }).sort(tkOpDatum);
       if (!groep.length) return;
       var max = th ? groep.length : 4, open = tkOpenGroep[tt.k];
+      if (tt.achter) {
+        var dr = groep.filter(function (t) { return t.urgentie === 'rood'; }).length;
+        h += '<button type="button" class="tk-achter" data-tk-groep="' + tt.k + '"><span>' + tt.i + ' ' + esc(tt.l) + ' · ' + groep.length + (dr ? ' (' + dr + ' dringend)' : '') + '</span><span>' + (open ? 'Inklappen' : 'Tonen') + '</span></button>' + (open ? groep.map(tkRij).join('') : '');
+        return;
+      }
       if (!th) h += '<div class="tk-groep">' + tt.i + ' ' + esc(tt.l) + ' <span class="pill">' + groep.length + '</span></div>';
       h += groep.slice(0, open ? groep.length : max).map(tkRij).join('');
       if (groep.length > max) h += '<button type="button" class="tk-meer" data-tk-groep="' + tt.k + '">' + (open ? 'Minder tonen' : 'Toon alle ' + groep.length + ' (' + (groep.length - max) + ' meer)') + '</button>';

@@ -109,4 +109,15 @@ assert.ok(NC.formulier(rec(Object.assign({}, oproep, { startdatum: '2027-07-01',
 const duur = (a, o) => { const x = NC.formulier(rec(Object.assign({}, oproep, a)), gv, o || {}); return (CM.bouw(x.p).tekst.match(/bepaalde tijd( voor de duur van \d+ maanden)? en eindigt derhalve van rechtswege op ([\d-]+)/) || []).slice(1).map(s => (s || '').trim()); };
 assert.deepStrictEqual(duur({}), ['voor de duur van 7 maanden', '10-08-2027']); assert.deepStrictEqual(duur({}, { maanden: '12' }), ['voor de duur van 12 maanden', '10-01-2028']); assert.deepStrictEqual(duur({}, { maanden: '16' }), ['voor de duur van 16 maanden', '10-05-2028']);
 assert.deepStrictEqual(duur({ einddatum: '2028-01-10' }), ['voor de duur van 12 maanden', '10-01-2028']); assert.deepStrictEqual(duur({ einddatum: '2027-09-15' }), ['', '15-09-2027']);
+// v0.68.0: volgende stap voor het Overzicht
+const vs = (x, vb) => { const s = N.volgendeStap(Object.assign({ aanbod: { startdatum: '2027-01-04' }, voortgang: { gegevens: true, id: true, loon: true } }, x), vb, '2026-12-22'); return s && [s.wie, s.tekst, s.urgentie]; };
+assert.deepStrictEqual(vs({ status: 'uitgenodigd', voortgang: { gegevens: true } }), ['medewerker', 'Wacht op ID, loonheffing', 'grijs']);
+assert.deepStrictEqual(vs({ status: 'uitgenodigd', voortgang: {}, aanbod: { startdatum: '2026-12-24' } })[2], 'rood');
+assert.deepStrictEqual(vs({ status: 'gegevens_binnen' }), ['hr', 'ID controleren', 'oranje']);
+assert.deepStrictEqual(vs({ status: 'gecontroleerd', id_gecontroleerd_op: 'x' })[1], 'Contract maken en versturen');
+assert.deepStrictEqual(vs({ status: 'gecontroleerd', id_gecontroleerd_op: 'x' }, { redenen: [{ label: 'TWV nodig' }] }), ['hr', 'Verblijfsdocument: TWV nodig', 'rood']);
+assert.deepStrictEqual(vs({ status: 'contract_verstuurd' })[1], 'Wacht op handtekening contract');
+assert.deepStrictEqual(vs({ status: 'getekend' }), ['hr', 'Zet in Shiftbase', 'oranje']);
+assert.deepStrictEqual(vs({ status: 'klaar_voor_rooster', shiftbase_id: '1' })[0], 'klaar'); assert.deepStrictEqual(vs({ status: 'klaar_voor_rooster', aanbod: { startdatum: '2026-12-22' } })[0], 'sm');
+assert.strictEqual(vs({ status: 'klaar_voor_rooster', id_origineel_gezien_op: 'x' }), null); assert.strictEqual(vs({ status: 'uit_dienst' }), null);
 console.log('nieuwemw tests OK');

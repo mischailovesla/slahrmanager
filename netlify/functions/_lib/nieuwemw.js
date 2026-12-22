@@ -233,4 +233,36 @@ const aanbodVoorinvullen = r => {
   return uit;
 };
 
-module.exports = { eindStandaard, STANDAARD_MAANDEN, retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };
+// v0.68.0: volgende stap per lopende onboarding, voor het Overzicht. wie: 'hr' (jij bent aan zet) | 'medewerker' | 'sm' | 'klaar'. null = afgerond.
+// urgentie rood = start binnen 3 dagen (of voorbij) en het contract is nog niet getekend, of een blokkade op het verblijfsdocument.
+function volgendeStap(r, verblijf, vandaagIso) {
+  if (['ingetrokken', 'uit_dienst'].includes(r.status)) return null;
+  const start = (r.aanbod || {}).startdatum || '', v = r.voortgang || {};
+  const over = start ? Math.round((Date.parse(start) - Date.parse(vandaagIso)) / 864e5) : null;
+  const inShiftbase = !!r.shiftbase_id || ['klaar_voor_rooster', 'actief'].includes(r.status);
+  if (inShiftbase) {
+    if (r.id_origineel_gezien_op) return null;
+    return over !== null && over > 0 ? { wie: 'klaar', tekst: 'Klaar. Origineel ID bekijken op de eerste dag', urgentie: 'grijs' } : { wie: 'sm', tekst: 'Origineel ID nog niet gezien door de store manager', urgentie: 'oranje' };
+  }
+  if (r.status === 'getekend') return { wie: 'hr', tekst: 'Zet in Shiftbase', urgentie: over !== null && over <= 3 ? 'rood' : 'oranje' };
+  const krap = over !== null && over <= 3;
+  if (verblijf && verblijf.redenen && verblijf.redenen.length) return { wie: 'hr', tekst: 'Verblijfsdocument: ' + verblijf.redenen[0].label, urgentie: 'rood' };
+  if (r.status === 'contract_verstuurd') return { wie: 'medewerker', tekst: 'Wacht op handtekening contract', urgentie: krap ? 'rood' : 'grijs' };
+  const mist = [['gegevens', 'gegevens'], ['id', 'ID'], ['loon', 'loonheffing']].filter(x => !v[x[0]]).map(x => x[1]);
+  if (mist.length) return { wie: 'medewerker', tekst: 'Wacht op ' + mist.join(', '), urgentie: krap ? 'rood' : 'grijs' };
+  if (!r.id_gecontroleerd_op) return { wie: 'hr', tekst: 'ID controleren', urgentie: krap ? 'rood' : 'oranje' };
+  return { wie: 'hr', tekst: 'Contract maken en versturen', urgentie: krap ? 'rood' : 'oranje' };
+}
+// Lijst voor het Overzicht: alleen wat er getoond wordt (geen BSN, loon of documentgegevens)
+async function onboardingOverzicht(vandaagIso) {
+  const open = (await lijst(false)).filter(r => r.status !== 'uit_dienst' && !((r.shiftbase_id || ['klaar_voor_rooster', 'actief'].includes(r.status)) && r.id_origineel_gezien_op));
+  if (!open.length) return [];
+  const rijen = await synchroniseer(open), IC = require('./indienstcontrole'), rang = { rood: 0, oranje: 1, grijs: 2 };
+  let form = null; try { form = await IC.laadFormulieren(); } catch (e) { console.warn('onboarding verblijf:', e.message); }
+  const nu = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' }));
+  return rijen.map(r => {
+    const a = r.aanbod || {}, vb = form ? IC.verblijfBlokkadeUit(form, naamVan(r), r.email, nu, nlDatum(a.startdatum)) : null, st = volgendeStap(r, vb, vandaagIso); if (!st) return null;
+    return { id: r.id, naam: naamVan(r), email: r.email, winkel: (C.WINKEL_BV_MAP[r.winkel_code] || {}).naam || r.winkel_code, functie: (FUNCTIES.find(f => f.code === a.functie) || {}).label || '', start: a.startdatum || '', stap: st };
+  }).filter(Boolean).sort((x, y) => rang[x.stap.urgentie] - rang[y.stap.urgentie] || (x.start || '9999').localeCompare(y.start || '9999') || x.naam.localeCompare(y.naam, 'nl'));
+}
+module.exports = { volgendeStap, onboardingOverzicht, eindStandaard, STANDAARD_MAANDEN, retourMail, maakDag1Token, leesDag1Token, DAG1_DAGEN, datumOk, iso, FUNCTIES, VORMEN, DUREN, HERINNER_DAGEN, WINKELS, naamVan, nlDatum, valideer, foutenTekst, maakToken, wizardLink, uitnodigingMail, herinneringMail, voortgangUit, klaar, synchroniseer, herinneringKandidaten, openStappen, laad, lijst, dubbel, maak, bijwerken, aanbodVoorinvullen };

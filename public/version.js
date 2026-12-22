@@ -2,6 +2,15 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.68.0', datum: '22-12-2026', titel: 'Overzicht: lopende onboarding erbij, rustiger beeld', punten: [
+    'Rechts op het Overzicht staat <b>Lopende onboarding</b>: wie er bezig is, de startdatum en de <b>volgende stap</b>. Vetgedrukt met een pijl = HR is aan zet.',
+    '<b>Training & beheer</b> staat op de achtergrond: ingeklapt onderaan de takenlijst, zonder tegel. Die taken tellen niet meer mee in de tellers bovenaan.',
+    'Mails die niet zijn aangekomen en offboardingtaken staan voortaan bij <b>Uitstroom & dossiers</b>, zodat je ze niet mist.'
+  ] },
+  { nummer: '0.67.14', datum: '22-12-2026', titel: 'Contracteinden kloppen weer met Shiftbase', punten: [
+    'Het hele dashboard toonde contracteinden <b>één dag te laat</b>. Einddatum, aanzegtermijn en brieven gebruiken nu de laatste contractdag, gelijk aan het scherm van Shiftbase. Eerder vastgelegde besluiten en adviezen blijven staan.',
+    'De aanzegdeadline klopt nu ook bij contracten die op de 31e eindigen, en contracten van precies 6 maanden (zoals 1 januari t/m 30 juni) tellen nu altijd als aanzegplichtig.'
+  ] },
   { nummer: '0.67.13', datum: '22-12-2026', titel: 'Zet in Shiftbase: juiste einddatum', punten: [
     'De einddatum van het contract kwam in Shiftbase één dag te vroeg te staan. Die is nu gelijk aan het getekende contract.'
   ] },

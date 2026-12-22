@@ -24,7 +24,7 @@ exports.handler = beveiligd('verlenging', async (event, g) => {
   const p = body(event), mid = String(p.mid || '').trim(), eindIso = String(p.eindIso || '').trim();
   if (!mid || !/^\d{4}-\d{2}-\d{2}$/.test(eindIso)) throw new Error('Medewerker of einddatum ontbreekt.');
   if (p.actie === 'wissen') {
-    const { error } = await admin().from('hr_verlenging').delete().eq('medewerker_id', mid).eq('contract_eind', eindIso);
+    const { error } = await admin().from('hr_verlenging').delete().eq('medewerker_id', mid).in('contract_eind', VL.eindDatums(eindIso));
     if (error) throw new Error('hr_verlenging: ' + error.message);
     await logActie({ door: g.email, actie: 'verlenging-besluit', bron: 'verlenging', naam: String(p.naam || ''), veld: eindIso, nieuw: 'ingetrokken' });
     return { bericht: 'Besluit ingetrokken.' };

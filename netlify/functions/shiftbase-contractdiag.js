@@ -46,7 +46,7 @@ exports.handler = beveiligd('shiftbase-contractdiag', async (event, g) => {
   return {
     medewerker: { id: uid, naam: naamVan(u) },
     contractVelden: sleutels(contracten.map(r => rec(r, 'Contract'))),
-    contracten,                                   // ruwe records (alle velden, zoals Shiftbase ze geeft)
+    contracten,                                   // alle velden zoals Shiftbase ze geeft; alleen enddate is omgezet naar de laatste contractdag (v0.67.14, zie shiftbase.laatsteDag)
     bestanden, bestandenFout,
     proefvragen: probes
   };

@@ -33,11 +33,12 @@ const isVerz = s => /^(Verzonden|Verstuurd)/.test(String(s || ''));
 const vandaagNL = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' })); d.setHours(0, 0, 0, 0); return d; };
 
 // ---- advieslink (zonder login, getekend token) ----
-function adviesToken(it) { return require('./uploads').tekenToken({ s: 'advies', k: it.soort === 'proeftijd' ? 'proeftijd' : 'verlenging', m: String(it.mid), e: it.eindIso, n: it.naam, w: it.winkel || '', d: iso(vandaagNL()) }); }
+function adviesToken(it) { return require('./uploads').tekenToken({ s: 'advies', k: it.soort === 'proeftijd' ? 'proeftijd' : 'verlenging', m: String(it.mid), e: it.eindIso, n: it.naam, w: it.winkel || '', d: iso(vandaagNL()), v: 2 }); }
 function leesAdviesToken(t) {
   const U = require('./uploads'), d = U.leesGetekend(t, 'Ongeldige link.');
   if (d.s !== 'advies' || !d.m || !/^\d{4}-\d{2}-\d{2}$/.test(d.e || '')) throw new Error('Ongeldige link.');
   d.k = d.k === 'proeftijd' ? 'proeftijd' : 'verlenging';
+  if (d.k === 'verlenging' && d.v !== 2) d.e = require('./util').isoPlus(d.e, -1); // v0.67.14: links in eerder verstuurde mails noemen de dag ná de laatste contractdag
   if (U.tokenLeeftijdDagen(d.d) > ADVIES_GELDIG_DAGEN) { const e = new Error('Deze link is verlopen. Volgende week staat er een nieuwe in de winkelmail, of mail HR.'); e.verlopen = true; throw e; }
   return d;
 }

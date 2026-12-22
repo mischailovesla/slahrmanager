@@ -13,7 +13,7 @@
 // ============================================================
 const C = require('./config');
 const KT = require('./contracten');
-const { normNaam, parseNLDatum } = require('./util');
+const { normNaam, parseNLDatum, isoPlus, maandEerder } = require('./util');
 
 const VENSTER = C.VERLENG_VENSTER_DAGEN || 60;
 const DEADLINE = C.VERLENG_BESLUIT_DAGEN || 35;
@@ -34,6 +34,9 @@ const dagen = (a, b) => Math.round((b - a) / 864e5);
 // uren per week (tegenover nul uren), níet een vast contract — daarom matchen we niet op het losse woord "vast".
 const isOnbepaald = c => !c.eind || /onbepaald|indefinite|permanent|vast\s*contract|vaste\s*aanstelling|vast\s*dienstverband/i.test(c.type || '');
 const sleutel = (mid, eindIso) => String(mid) + '|' + eindIso;
+// v0.67.14: besluiten en adviezen van vóór deze versie staan onder de dag ná de laatste contractdag; die blijven geldig
+const vind = (per, mid, eindIso) => per[sleutel(mid, eindIso)] || per[sleutel(mid, isoPlus(eindIso, 1))] || null;
+const eindDatums = eindIso => [eindIso, isoPlus(eindIso, 1)];
 
 // Is er een aanzegging/ontslagbevestiging verstuurd voor dit contract? (ná de start van het huidige contract)
 function verstuurdeBrief(ontslag, m, startIso) {
@@ -61,12 +64,13 @@ function overzicht(med, perUser, besluiten, ontslag, vandaag, correcties, adviez
     if (!k || k.onbepaald || !k.huidig.eind) continue;
     const eind = dag(k.huidig.eind), totEinde = dagen(vandaag, eind);
     if (totEinde < 0 || totEinde > VENSTER) continue;
-    const startIso = k.huidig.start, duurMnd = dagen(dag(startIso), eind) / 30.4375;
-    const aanzegplichtig = duurMnd >= 5.95;                          // contract van 6 maanden of langer
+    const startIso = k.huidig.start, duurMnd = dagen(dag(startIso), KT.tot(k.huidig.eind)) / 30.4375;
+    const st = dag(startIso), zes = new Date(st.getFullYear(), st.getMonth() + 6, 1); zes.setDate(Math.min(st.getDate(), new Date(zes.getFullYear(), zes.getMonth() + 1, 0).getDate()));
+    const aanzegplichtig = duurMnd >= 5.95 || KT.tot(k.huidig.eind) >= zes; // contract van 6 maanden of langer (v0.67.14: ook in kalendermaanden; 01-01 t/m 30-06 telt mee)
     const deadline = new Date(eind.getTime()); deadline.setDate(deadline.getDate() - DEADLINE);
-    const wettelijk = new Date(eind.getTime()); wettelijk.setMonth(wettelijk.getMonth() - 1);
-    const b = besluiten[sleutel(m.id, k.huidig.eind)] || null;
-    const volgende = k.volgende && dagen(eind, dag(k.volgende.start)) <= 1 ? k.volgende : null;
+    const wettelijk = maandEerder(eind);
+    const b = vind(besluiten, m.id, k.huidig.eind);
+    const volgende = k.volgende && dagen(KT.tot(k.huidig.eind), dag(k.volgende.start)) <= 1 ? k.volgende : null;
     const brief = verstuurdeBrief(ontslag, m, startIso);
     const item = {
       naam: m.naam, email: m.email || '', winkel: m.winkelNaam || '-', mid: String(m.id),
@@ -78,7 +82,7 @@ function overzicht(med, perUser, besluiten, ontslag, vandaag, correcties, adviez
       vervolg: volgende ? { start: nl(volgende.start), eind: volgende.eind ? nl(volgende.eind) : '', vast: isOnbepaald(volgende), type: volgende.type || '' } : null,
       brief,
       // v0.28.0: advies van de store manager (via de winkelmail)
-      smAdvies: (a => a ? { advies: a.advies, label: ADVIES[a.advies] || a.advies, opmerking: a.opmerking || '', op: a.gegeven_op || '' } : null)(adviezen[sleutel(m.id, k.huidig.eind)])
+      smAdvies: (a => a ? { advies: a.advies, label: ADVIES[a.advies] || a.advies, opmerking: a.opmerking || '', op: a.gegeven_op || '' } : null)(vind(adviezen, m.id, k.huidig.eind))
     };
     // status + urgentie
     let status, urgentie, titel, uitleg = '';
@@ -161,4 +165,4 @@ function metHandtekening(lijst, bestandenPerMid, fouten) {
   return lijst;
 }
 
-module.exports = { ondertekening, metHandtekening, overzicht, controleer, verstuurdeBrief, sleutel, BESLUITEN, ADVIES, VENSTER, DEADLINE };
+module.exports = { vind, eindDatums, ondertekening, metHandtekening, overzicht, controleer, verstuurdeBrief, sleutel, BESLUITEN, ADVIES, VENSTER, DEADLINE };

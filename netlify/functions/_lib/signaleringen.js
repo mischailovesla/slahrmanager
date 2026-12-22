@@ -404,7 +404,7 @@ function vindAflopendeContracten(med, contracts, verzE, verzN, vandaag, venster)
     if (dagenTotEinde < 0 || dagenTotEinde > venster) return;
     const em = String(m.email || '').trim().toLowerCase(), nn = normNaam(m.naam);
     if ((em && verzE[em]) || (nn && verzN[nn])) return;
-    const deadline = new Date(eind.getTime()); deadline.setMonth(deadline.getMonth() - 1);
+    const deadline = require('./util').maandEerder(eind);
     out.push({ naam: m.naam, email: m.email || '', winkel: m.winkelNaam || '-', einddatum: mm[3] + '-' + mm[2] + '-' + mm[1], dagenTotEinde, dagenTotDeadline: Math.round((deadline - vandaag) / 864e5) });
   });
   return out.sort((a, b) => a.dagenTotDeadline - b.dagenTotDeadline);
@@ -987,7 +987,7 @@ function controleerData(users, per, med, vandaagIso, grensIso) {
     const cons = per[id] || [], p = (soort, tekst) => uit.push({ naam, winkel, soort, tekst, email: String(u.email || '') });
     if (e && cons.length && e < cons[0].start) p('nooit-begonnen', 'Uit dienst op ' + nl(e) + ', eerste contract start ' + nl(cons[0].start) + '. Is diegene nooit begonnen? Verwijder dan het contract (telt nu niet mee in het verloop).');
     cons.forEach(c => { if (c.eind && c.eind < c.start) p('contract-omgedraaid', 'Contract ' + nl(c.start) + ' → ' + nl(c.eind) + (c.functie ? ' (' + c.functie + ')' : '') + '.'); });
-    for (let i = 1; i < cons.length; i++) { const a = cons[i - 1], b = cons[i]; if (a.eind && b.start < a.eind && !(a.start === b.start && a.eind === b.eind)) p('overlap', 'Contract tot ' + nl(a.eind) + ' en volgend contract vanaf ' + nl(b.start) + '.'); }
+    for (let i = 1; i < cons.length; i++) { const a = cons[i - 1], b = cons[i]; if (a.eind && b.start <= a.eind && !(a.start === b.start && a.eind === b.eind)) p('overlap', 'Contract t/m ' + nl(a.eind) + ' en volgend contract vanaf ' + nl(b.start) + '.'); }
     if (actief && !cons.length) p('geen-contract', 'Actief in Shiftbase maar zonder contract: geen contracttype, functie of einddatum bekend.');
     if (actief && cons.length) { const l = cons[cons.length - 1]; if (l.eind && l.eind < zevenTerug) p('contract-verlopen', 'Laatste contract eindigde ' + nl(l.eind) + ' en er staat geen nieuw contract. Verlengd? Zet het contract in Shiftbase. Vertrokken? Zet de uitdienstdatum.'); }
     if (e && e < vandaagIso && e >= isoDag(plusDagen(new Date(vandaagIso + 'T00:00:00'), -60)) && cons.some(c => c.start <= e && c.eind && c.eind > isoDag(plusDagen(new Date(e + 'T00:00:00'), 31)))) p('contract-na-uitdienst', 'Uit dienst op ' + nl(e) + ', maar het contract loopt nog door tot ' + nl(cons.filter(c => c.start <= e && c.eind > e).map(c => c.eind).sort().pop()) + '.');

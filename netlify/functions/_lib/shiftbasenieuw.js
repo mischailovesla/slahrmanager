@@ -32,7 +32,7 @@ function dagen(uren) { // contracturen gelijk over ma-vr; de som klopt altijd pr
 }
 
 // v0.67.13: de Shiftbase-API bewaart als einddatum de dag NA de laatste contractdag (scherm 31-12-2026 = API 2027-01-01; bewezen 22-12-2026)
-const dagErna = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)).toISOString().slice(0, 10) : null; };
+const dagErna = s => require('./util').isoPlus(s, 1) || null;
 
 function plan(r, gegevens, sb, vandaag) {
   vandaag = vandaag || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });

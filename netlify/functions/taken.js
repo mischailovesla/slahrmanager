@@ -383,7 +383,7 @@ exports.handler = beveiligd('taken', async (event, g) => {
   try {
     const { data } = await admin().from('hr_taken_afgehandeld').select('sleutel,tot').gt('tot', new Date().toISOString()).limit(2000);
     const weg = new Set((data || []).map(r => r.sleutel));
-    const voor = taken.length; taken = taken.filter(t => !weg.has(t.sleutel)); verborgen = voor - taken.length;
+    const voor = taken.length; taken = taken.filter(t => !weg.has(t.sleutel) && !weg.has(String(t.sleutel || '').replace(/^(verlengingen\|.*\|)(\d{4}-\d{2}-\d{2})$/, (_, a, d) => a + require('./_lib/util').isoPlus(d, 1)))); // v0.67.14: ook afgehandeld onder de oude einddatum verborgen = voor - taken.length;
   } catch (e) { /* migratie 0007 nog niet gedraaid */ }
   // v0.25.8: keukentaken alleen bij Jop (rol 'keuken'); HR ziet alles behalve de keuken
   const keukenRol = g.rol === 'keuken', isKeuken = t => /keuken/i.test(String(t.winkel || ''));

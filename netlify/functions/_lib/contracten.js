@@ -11,6 +11,8 @@ const C = require('./config');
 
 const dag = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 const ddmm = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : String(s || ''); };
+// v0.67.14: c.eind is de laatste contractdag. Looptijden en tussenpozen rekenen met de dag erna (01-01 t/m 30-06 = precies 6 maanden).
+const tot = s => { const d = dag(s); return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) : null; };
 const dagen = (a, b) => Math.round((b - a) / 864e5);
 function plusMaanden(d, n) { const x = new Date(d.getTime()); x.setMonth(x.getMonth() + n); return x; }
 // Onbepaalde tijd = geen einddatum, of een type dat dat expliciet zegt. LET OP: "Vaste uren" betekent een vast aantal
@@ -28,7 +30,7 @@ const TOLERANTIE = 2;
 // v0.26.3 (Mischa, 22-10-2026): SLA werkt altijd met 7 → 12 → 16 maanden. Alleen een einde na precies zo'n looptijd telt als
 // "afgesproken einde"; een wijziging die toevallig op hele maanden na de start valt (bijv. functie per de 17e na 6 maanden) is een knip.
 function heleMaanden(startIso, eindIso) {
-  const s = dag(startIso), e = dag(eindIso); if (!s || !e || e <= s) return 0;
+  const s = dag(startIso), e = tot(eindIso); if (!s || !e || e <= s) return 0;
   const toegestaan = C.KETEN_LOOPTIJDEN_MAANDEN && C.KETEN_LOOPTIJDEN_MAANDEN.length ? C.KETEN_LOOPTIJDEN_MAANDEN : null;
   for (let k = 1; k <= 60; k++) { const t = plusMaanden(s, k), d = dagen(t, e); if (Math.abs(d) <= TOLERANTIE) return !toegestaan || toegestaan.includes(k) ? k : 0; if (d < -TOLERANTIE) break; }
   return 0;
@@ -50,7 +52,7 @@ function overeenkomsten(contracten, verjaardag) {
   lijst.forEach((c, i) => {
     const g = uit[uit.length - 1];
     if (g && !isOnbepaald(g) && !isOnbepaald(c) && g.eind) {
-      const gat = dagen(dag(g.eind), dag(c.start));
+      const gat = dagen(tot(g.eind), dag(c.start));
       let knip = false;
       if (gat <= 1) {
         if (gat < -1) knip = true;                                   // begint ruim vóór het einde: wijziging binnen het contract
@@ -60,8 +62,8 @@ function overeenkomsten(contracten, verjaardag) {
           if (loondatum(c.start)) {
             for (let j = i; j < lijst.length; j++) {
               const x = lijst[j]; if (!x.eind) break;
-              if (j > i && dagen(dag(lijst[j - 1].eind), dag(x.start)) > 1) break;
-              const na = lijst[j + 1], volgtLoonknip = na && dagen(dag(x.eind), dag(na.start)) <= 1 && loondatum(na.start);
+              if (j > i && dagen(tot(lijst[j - 1].eind), dag(x.start)) > 1) break;
+              const na = lijst[j + 1], volgtLoonknip = na && dagen(tot(x.eind), dag(na.start)) <= 1 && loondatum(na.start);
               if (heleMaanden(g.start, x.eind) && !volgtLoonknip) { knip = true; break; }
             }
           }
@@ -73,8 +75,8 @@ function overeenkomsten(contracten, verjaardag) {
           let eigen = false;
           for (let j = i; j < lijst.length; j++) {
             const x = lijst[j]; if (!x.eind) break;
-            if (j > i && dagen(dag(lijst[j - 1].eind), dag(x.start)) > 1) break;
-            const na = lijst[j + 1], volgtLoonknip = na && dagen(dag(x.eind), dag(na.start)) <= 1 && loondatum(na.start);
+            if (j > i && dagen(tot(lijst[j - 1].eind), dag(x.start)) > 1) break;
+            const na = lijst[j + 1], volgtLoonknip = na && dagen(tot(x.eind), dag(na.start)) <= 1 && loondatum(na.start);
             if (heleMaanden(c.start, x.eind) && !volgtLoonknip) { eigen = true; break; }
           }
           knip = !eigen;
@@ -105,12 +107,12 @@ function ketenTot(lijst, idx, vandaag, correctie) {
   const huidig = lijst[idx], keten = [huidig];
   for (let i = idx - 1; i >= 0; i--) {
     const vorige = lijst[i], volgende = keten[0];
-    const eindVorige = dag(vorige.eind) || dag(volgende.start);
+    const eindVorige = tot(vorige.eind) || dag(volgende.start);
     if (dagen(eindVorige, dag(volgende.start)) > C.KETEN_ONDERBREKING_MAANDEN * 30.5) break;
     if (isOnbepaald(vorige)) break;
     keten.unshift(vorige);
   }
-  const start = dag(keten[0].start), eind = dag(huidig.eind) || vandaag;
+  const start = dag(keten[0].start), eind = tot(huidig.eind) || vandaag;
   const maanden = Math.round(dagen(start, eind) / 30.4375 * 10) / 10;
   const gecorrigeerd = !!(correctie && correctie.aantal && correctie.huidigStart === huidig.start);
   const aantal = gecorrigeerd ? Number(correctie.aantal) : keten.length;
@@ -127,7 +129,7 @@ function ketenTot(lijst, idx, vandaag, correctie) {
 function proeftijdEinde(contract) {
   const s = dag(contract.start); if (!s) return null;
   if (isOnbepaald(contract)) return plusMaanden(s, 2);
-  const e = dag(contract.eind); if (!e) return plusMaanden(s, 2);
+  const e = tot(contract.eind); if (!e) return plusMaanden(s, 2);
   const duurMnd = dagen(s, e) / 30.4375;
   if (duurMnd <= 6.05) return null;
   return plusMaanden(s, duurMnd < 24 ? 1 : 2);
@@ -152,12 +154,12 @@ function contractSignalen(med, perUser, vandaag, correcties) {
       const totEinde = dagen(vandaag, dag(k.huidig.eind));
       if (totEinde >= 0 && totEinde <= C.KETEN_VENSTER_DAGEN) {
         const contractenTekst = k.keten.map(o => ddmm(o.start)).join(', ');
-        if (k.volgende && dagen(dag(k.huidig.eind), dag(k.volgende.start)) <= 1) {
+        if (k.volgende && dagen(tot(k.huidig.eind), dag(k.volgende.start)) <= 1) {
           if (!isOnbepaald(k.volgende)) {
             const na = ketenTot(k.overeenkomsten, k.overeenkomsten.indexOf(k.volgende), vandaag, null);
             if (corr && corr.aantal && corr.huidigStart === k.huidig.start) na.aantal = Number(corr.aantal) + 1;
-            const over = na.aantal > C.KETEN_MAX_CONTRACTEN || dagen(dag(na.startKeten), dag(k.volgende.eind) || vandaag) > C.KETEN_MAX_MAANDEN * 30.4375 + 1;
-            if (over) uit.push(Object.assign({ soort: 'vast', einddatum: ddmm(k.huidig.eind), dagenTotEinde: totEinde, verlengdTot: ddmm(k.volgende.eind), aantal: na.aantal, maanden: Math.round(dagen(dag(na.startKeten), dag(k.volgende.eind) || vandaag) / 30.4375 * 10) / 10, contracten: contractenTekst + ', ' + ddmm(k.volgende.start), vol: true, reden: 'tijdelijk verlengd t/m ' + ddmm(k.volgende.eind) + ' terwijl de keten vol is', type: k.volgende.type || '' }, basis));
+            const over = na.aantal > C.KETEN_MAX_CONTRACTEN || dagen(dag(na.startKeten), tot(k.volgende.eind) || vandaag) > C.KETEN_MAX_MAANDEN * 30.4375 + 1;
+            if (over) uit.push(Object.assign({ soort: 'vast', einddatum: ddmm(k.huidig.eind), dagenTotEinde: totEinde, verlengdTot: ddmm(k.volgende.eind), aantal: na.aantal, maanden: Math.round(dagen(dag(na.startKeten), tot(k.volgende.eind) || vandaag) / 30.4375 * 10) / 10, contracten: contractenTekst + ', ' + ddmm(k.volgende.start), vol: true, reden: 'tijdelijk verlengd t/m ' + ddmm(k.volgende.eind) + ' terwijl de keten vol is', type: k.volgende.type || '' }, basis));
           }
           continue; // verlengd (vast, of tijdelijk binnen de keten): geen taak meer
         }
@@ -179,4 +181,4 @@ function contractSignalen(med, perUser, vandaag, correcties) {
   return uit.sort((a, b) => a.dagenTotEinde - b.dagenTotEinde);
 }
 
-module.exports = { bepaalKeten, overeenkomsten, heleMaanden, proeftijdEinde, contractSignalen };
+module.exports = { tot, bepaalKeten, overeenkomsten, heleMaanden, proeftijdEinde, contractSignalen };

@@ -23,7 +23,7 @@ function oproepSinds(contracten, vandaag) {
   let start = dag(huidig.start);
   for (let i = lijst.indexOf(huidig) - 1; i >= 0; i--) {
     const v = lijst[i]; if (!isOproep(v)) break;
-    const e = dag(v.eind) || start; if (Math.round((start - e) / 864e5) > 31) break;
+    const e = require('./contracten').tot(v.eind) || start; if (Math.round((start - e) / 864e5) > 31) break;
     start = dag(v.start);
   }
   return { sinds: start, contract: huidig };
