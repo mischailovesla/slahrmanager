@@ -126,13 +126,15 @@ function ketenTot(lijst, idx, vandaag, correctie) {
 
 // Proeftijd: alleen bij het eerste contract van een medewerker (of na een duidelijk andere functie — niet detecteerbaar; we beperken ons tot het eerste).
 // Duur: contract ≤ 6 mnd → geen; > 6 mnd en < 24 mnd → 1 maand; ≥ 24 mnd of onbepaald → 2 maanden.
+// Geeft de LAATSTE DAG van de proeftijd (v0.68.2: start 04-01 + 1 maand = t/m 03-02; was één dag te laat).
 function proeftijdEinde(contract) {
+  const na = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); return new Date(x.getFullYear(), x.getMonth(), Math.min(d.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()) - 1); };
   const s = dag(contract.start); if (!s) return null;
-  if (isOnbepaald(contract)) return plusMaanden(s, 2);
-  const e = tot(contract.eind); if (!e) return plusMaanden(s, 2);
+  if (isOnbepaald(contract)) return na(s, 2);
+  const e = tot(contract.eind); if (!e) return na(s, 2);
   const duurMnd = dagen(s, e) / 30.4375;
   if (duurMnd <= 6.05) return null;
-  return plusMaanden(s, duurMnd < 24 ? 1 : 2);
+  return na(s, duurMnd < 24 ? 1 : 2);
 }
 
 // Signalen over alle medewerkers. med = Shiftbase-medewerkerslijst, perUser = contracten per user-id,

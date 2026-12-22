@@ -26,6 +26,13 @@ assert.strictEqual(x.vervolg.start, '15-06-2027'); assert.strictEqual(x.status, 
 process.env.UPLOAD_SECRET = process.env.UPLOAD_SECRET || 'test-geheim-test-geheim-test-geheim';
 const UP = require('../netlify/functions/_lib/uploads'), dg = new Date().toLocaleDateString('sv-SE');
 const tk = o => WM.leesAdviesToken(UP.tekenToken(Object.assign({ s: 'advies', m: '1', n: 'Z', w: '', d: dg, e: '2027-07-01' }, o))).e;
-assert.strictEqual(tk({ k: 'verlenging' }), '2027-06-30'); assert.strictEqual(tk({ k: 'verlenging', v: 2 }), '2027-07-01'); assert.strictEqual(tk({ k: 'proeftijd' }), '2027-07-01');
+assert.strictEqual(tk({ k: 'verlenging' }), '2027-06-30'); assert.strictEqual(tk({ k: 'verlenging', v: 2 }), '2027-07-01'); assert.strictEqual(tk({ k: 'proeftijd' }), '2027-06-30'); assert.strictEqual(tk({ k: 'proeftijd', v: 2 }), '2027-06-30'); assert.strictEqual(tk({ k: 'proeftijd', v: 3 }), '2027-07-01');
 assert.strictEqual(WM.leesAdviesToken(WM.adviesToken({ soort: 'verlenging', mid: 1, eindIso: '2027-06-30', naam: 'Z' })).e, '2027-06-30');
+// v0.68.2: laatste dag van de proeftijd
+const pe = (start, eind) => { const d = KT.proeftijdEinde({ start, eind, type: 'Nul uren' }); return d && d.toLocaleDateString('sv-SE'); };
+assert.deepStrictEqual([pe('2027-01-04', '2027-08-03'), pe('2026-11-29', '2027-06-28'), pe('2027-01-04', ''), pe('2027-02-01', '2027-08-31'), pe('2027-01-31', '2027-08-30'), pe('2027-01-04', '2027-06-30')], ['2027-02-03', '2026-12-28', '2027-03-03', '2027-02-28', '2027-02-27', null]);
+const pm = [{ id: '7', naam: 'Proef Tijd', email: '', winkelNaam: 'AW' }], pc = { 7: [{ start: '2026-11-29', eind: '2027-06-28', type: 'Nul uren' }] }, pn = new Date(2026, 11, 22);
+let pl = WM.proeftijdLijst(pm, pc, [], [{ medewerker_id: '7', contract_eind: '2026-12-29', advies: 'niet' }], pn)[0];
+assert.strictEqual(pl.einddatum, '28-12-2026'); assert.strictEqual(pl.dagen, 6); assert.strictEqual(pl.advies.advies, 'niet');
+assert.strictEqual(KT.contractSignalen(pm, pc, pn, {}).find(x => x.soort === 'proeftijd').proeftijdEinde, '28-12-2026');
 console.log('contracteind: OK');

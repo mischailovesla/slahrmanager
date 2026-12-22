@@ -3892,6 +3892,7 @@
     if (b === 'contractketen') return /^contractketen\|pr/.test(s) ? 'proeftijd' : 'contract';
     if (b === 'verlengingen' || b === 'aanzegtermijnen' || b === 'oproepaanbod') return 'contract';
     if (b === 'verblijf') return 'mensen'; // v0.35.3
+    if (b === 'personeelsnr') return 'instroom'; // v0.68.2
     if (b === 'nieuwe-medewerkers' || b === 'loonheffing-herinneringen' || b === 'wizard-herinneringen' || b === 'korting-herinneringen' || (b === 'checklist' && /^Onboarding/.test(t.titel || ''))) return 'instroom';
     if (b === 'checkin' || b === 'verzuim' || b === 'gesprek' || b === 'mto-actie' || b === 'stille-afwezigen' || b === 'weekend-beschikbaarheid' || b === 'jeugd') return 'mensen';
     if (b === 'mail-bounces' || b === 'offboarding') return 'uitstroom'; // v0.68.0: niet-aangekomen mail blijft zichtbaar
@@ -3900,7 +3901,27 @@
     return 'overig';
   }
   window.tkThema = function (k) { tkThemaSel = (!k || tkThemaSel === k) ? null : k; renderTaken(); var s = g('tk-sec'); if (tkThemaSel && s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  function tkZichtbaar() { var d = tkData, w = winkelFilter(); return d ? d.taken.filter(function (t) { return !w || !t.winkel || normN(t.winkel) === normN(w) || hoortBijWinkel(t.naam, t.email, w); }) : []; }
+  function tkZichtbaar() { var d = tkData, w = winkelFilter(); return d ? pnrBundel(d.taken.filter(function (t) { return !w || !t.winkel || normN(t.winkel) === normN(w) || hoortBijWinkel(t.naam, t.email, w); })) : []; }
+  // v0.68.2: ontbrekende personeelsnummers als één regel onder Instroom (uitklapbaar) in plaats van een taak per persoon
+  var pnrOpen = false;
+  function pnrBundel(taken) {
+    var p = taken.filter(function (t) { return t.bron === 'personeelsnr'; }); if (!p.length) return taken;
+    var laat = p.filter(function (t) { return t.urgentie === 'rood'; }).length, n = p.length;
+    return taken.filter(function (t) { return t.bron !== 'personeelsnr'; }).concat([{ bron: 'personeelsnr', bundel: p, urgentie: 'oranje', sleutel: 'personeelsnr|bundel', datum: '0000', stand: p[0].stand, naam: '', winkel: '',
+      titel: n + (n === 1 ? ' personeelsnummer ontbreekt' : ' personeelsnummers ontbreken') + ' in Shiftbase', sub: (laat ? laat + ' al langer dan 3 weken in dienst · ' : '') + 'vraag ze aan Mahdia en vul ze in bij Employee nr' }]);
+  }
+  function pnrRij(t) {
+    return '<div class="tk ' + t.urgentie + '" title="personeelsnr' + (t.stand ? ' · stand ' + esc(t.stand) : '') + '"><span class="tk-dot"></span><div class="tk-t"><strong>' + esc(t.titel) + '</strong><span title="' + esc(t.sub) + '">' + esc(t.sub) + '</span></div><div class="tk-a"><button type="button" class="btn bp bsm" data-pnr="kopieer" title="Naam, winkel en startdatum, om in een mail te plakken">Kopieer lijst</button><button type="button" class="btn bd bsm" data-pnr="toon">' + (pnrOpen ? 'Verberg' : 'Toon') + '</button></div></div>'
+      + (pnrOpen ? '<div class="pnr-lijst">' + t.bundel.slice().sort(tkOpDatum).map(function (x) { return '<div class="pnr-r"><button class="ov-wk-naam" data-dos-naam="' + esc(x.naam) + '" data-dos-email="' + esc(x.email || '') + '">' + esc(x.naam) + '</button><span class="ov-wk-w">' + esc((x.winkel || '-') + ' · in dienst sinds ' + pnrStart(x)) + '</span></div>'; }).join('') + '</div>' : '');
+  }
+  function pnrStart(x) { return String(x.datum || '').slice(0, 10).split('-').reverse().join('-') || '?'; }
+  document.addEventListener('click', async function (e) {
+    var b = e.target.closest && e.target.closest('button[data-pnr]'); if (!b) return;
+    if (b.getAttribute('data-pnr') === 'toon') { pnrOpen = !pnrOpen; renderTaken(); return; }
+    var t = tkZichtbaar().filter(function (x) { return x.bundel; })[0]; if (!t) return;
+    var tekst = t.bundel.slice().sort(tkOpDatum).map(function (x) { return '- ' + x.naam + ' (' + (x.winkel || '-') + '), in dienst sinds ' + pnrStart(x); }).join('\n');
+    try { await navigator.clipboard.writeText(tekst); toast('Lijst gekopieerd (' + t.bundel.length + ')', 'ok'); } catch (x2) { prompt('Kopieer de lijst:', tekst); }
+  });
   function tkTellen() { var a = { rood: 0, oranje: 0, grijs: 0 }; tkZichtbaar().forEach(function (t) { if (t.bron !== 'loonronde' && tkThemaVan(t) === 'overig') return; a[t.urgentie] = (a[t.urgentie] || 0) + 1; }); return a; }
   // v0.44.1: advies van de store manager (proeftijd / verlenging) als eigen, altijd leesbare regel
   function tkAdvies(a) {
@@ -3926,10 +3947,11 @@
       return '<button type="button" class="ov-tegel' + (rood ? ' heet' : lijst.length ? '' : dos ? ' rustig dos' : ' rustig') + (tkThemaSel === th.k ? ' sel' : '') + '" onclick="tkThema(\'' + th.k + '\')">'
         + '<div class="ov-tegel-kop"><span class="ov-tegel-i">' + th.i + '</span>' + esc(th.l) + '</div>'
         + '<div class="ov-tegel-n">' + lijst.length + (rood ? '<span class="ov-tegel-rood">' + rood + ' urgent</span>' : '') + '</div>'
-        + '<div class="ov-tegel-s">' + (eerste ? esc(tkNaam(eerste)) + ' — ' + esc(String(eerste.titel).replace(/ — .*/, '')) : (dos || no ? '' : 'Geen taken')) + (dos ? (eerste ? ' · ' : '') + dos + ' lopende dossier' + (dos === 1 ? '' : 's') : '') + onb + '</div></button>';
+        + '<div class="ov-tegel-s">' + (eerste ? (eerste.bundel ? '' : esc(tkNaam(eerste)) + ' — ') + esc(String(eerste.titel).replace(/ — .*/, '')) : (dos || no ? '' : 'Geen taken')) + (dos ? (eerste ? ' · ' : '') + dos + ' lopende dossier' + (dos === 1 ? '' : 's') : '') + onb + '</div></button>';
     }).join('');
   }
   function tkRij(t) {
+    if (t.bundel) return pnrRij(t);
     var meer = [tkKnop(t.extra, t)];
     if (t.naam && !(t.actie && t.actie.soort === 'dossier') && !(t.extra && t.extra.soort === 'dossier')) meer.push(dosBtn(t.naam, t.email));
     if (t.afhandelbaar) (t.afhandelOpties || [{ label: 'Afgehandeld (7 dagen verbergen)', dagen: 7 }]).forEach(function (o) { meer.push('<button class="btn bd bsm" data-tk-af="' + esc(t.sleutel) + '" data-tk-dagen="' + (o.dagen || 7) + '" data-tk-opm="' + esc(o.opmerking || '') + '">✓ ' + esc(o.label) + '</button>'); });

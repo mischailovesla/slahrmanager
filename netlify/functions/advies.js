@@ -15,7 +15,7 @@ exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { success: false, bericht: 'Gebruik POST' });
   try {
     const p = body(event), tok = WM.leesAdviesToken(p.t), db = admin();
-    const datums = tok.k === 'verlenging' ? VL.eindDatums(tok.e) : [tok.e]; // v0.67.14: ook onder de oude datum zoeken
+    const datums = VL.eindDatums(tok.e); // v0.67.14: ook onder de oude datum zoeken
     const [{ data: adv }, { data: bes }] = await Promise.all([
       db.from('hr_sm_advies').select('advies,opmerking,gegeven_op').eq('medewerker_id', tok.m).in('contract_eind', datums).eq('soort', tok.k).order('contract_eind').limit(1).maybeSingle(),
       tok.k === 'verlenging' ? db.from('hr_verlenging').select('besluit').eq('medewerker_id', tok.m).in('contract_eind', datums).order('contract_eind').limit(1).maybeSingle() : Promise.resolve({ data: null })

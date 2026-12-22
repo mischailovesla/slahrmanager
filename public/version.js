@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.68.2', datum: '22-12-2026', titel: 'Proeftijd op de juiste dag, personeelsnummers in één regel', punten: [
+    'De einddatum van de <b>proeftijd</b> stond één dag te laat. Bij een start op 4 januari en één maand proeftijd staat er nu 3 februari: de laatste dag waarop stoppen in de proeftijd kan. Dit geldt voor taken, mails, het Overzicht en de winkelmail.',
+    'Ontbrekende <b>personeelsnummers</b> staan als één regel onder <b>Instroom</b>. Met <b>Toon</b> zie je de namen, met <b>Kopieer lijst</b> plak je ze zo in een mail aan Mahdia.'
+  ] },
   { nummer: '0.68.1', datum: '22-12-2026', titel: 'Contract: uren per week naast het salaris', punten: [
     'Bij een contract met vaste uren vul je de <b>contracturen per week</b> nu direct naast het fulltime salaris in. Eronder zie je meteen het <b>salaris naar rato</b>, zoals het in het contract komt.'
   ] },
