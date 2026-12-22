@@ -92,3 +92,10 @@ console.log('✓ shiftbasetemplates');
   }
   console.log('shiftbasetemplates vaste uren OK');
 }
+
+// v0.67.10: alle masters hebben dezelfde cao-tekst als de contractbouwer (anders scripts/shiftbase-cao.py draaien)
+for (const s of SB.SOORTEN) {
+  const t = Z.lees(SB.maak(s.key, 'HD', { huisregels: ['x'] }).data).find(d => d.naam === 'word/document.xml').data.toString('utf8');
+  assert.strictEqual(t.split(CM.CAO_TEKST).length, 2, s.key + ': cao-tekst'); assert.ok(!t.includes('is de CAO Horeca van toepassing'), s.key + ': oude cao-zin');
+}
+console.log('shiftbasetemplates cao-tekst OK');

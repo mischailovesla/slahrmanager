@@ -2,6 +2,11 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.10', datum: '22-12-2026', titel: 'Contracten: cao Horeca 2025-2026 vrijwillig blijven volgen', punten: [
+    'Per 1 januari 2027 is er geen nieuwe cao Horeca. In alle contracten (<b>Nieuwe medewerker</b>, <b>Contract op maat</b> en de <b>Shiftbase-templates</b>) staat nu dat SLA de cao 2025-2026 vrijwillig blijft volgen, behalve bepalingen die alleen onder een geldende cao mogen. Voor SLA Holding verandert er niets.',
+    '<b>Shiftbase</b>: download de nieuwe templates via <b>Shiftbase-templates</b> en vervang ze per winkel. Tot die tijd staat daar nog de oude zin in.',
+    '<b>Proeftijd</b>: bij een contract korter dan 2 jaar dat start vanaf 1 januari 2027 kan de proeftijd niet langer dan 1 maand zijn.'
+  ] },
   { nummer: '0.67.9', datum: '22-12-2026', titel: 'Nieuwe medewerker: contract veiliger', punten: [
     '<b>Verblijfsdocument</b>: mag iemand volgens het indienstformulier niet werken, dan zie je dat rood in de lijst en kan het contract niet weg. Toch versturen kan alleen met een reden, die in het logboek komt.',
     '<b>Uurloon 2027</b>: het contract gebruikt minimaal het wettelijk minimumloon dat geldt op de <b>startdatum</b> (21+ is per 1 januari € 15,29). Een lager bedrag invullen kan niet meer.',

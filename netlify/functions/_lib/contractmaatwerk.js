@@ -33,6 +33,10 @@ const maandTekst = n => n === 1 ? 'één (1) maand' : n === 2 ? 'twee (2) maande
 // v0.33.2/0.33.3: SLA Holding BV (kantoor) wijkt af: fulltime = 40 uur, pensioen via a.s.r. (niet PH&C) en GEEN cao
 // (dus ook geen functie-indeling Horeca en een eigen overwerkregeling). Alleen voor de holding.
 const isHolding = bv => /holding/i.test(String(bv || ''));
+// v0.67.10 (besluit eigenaar 22-12-2026): er is per 1-1-2027 geen nieuwe cao Horeca; SLA blijft de cao 2025-2026 vrijwillig volgen.
+// Zelfde tekst in de Shiftbase-masters (scripts/shiftbase-cao.py). Komt er een nieuwe cao, pas dan CAO_TEKST en de masters aan.
+const CAO_TEKST = 'Werkgever past op deze overeenkomst vrijwillig de bepalingen toe van de cao Horeca 2025-2026 (looptijd 1 januari 2025 tot en met 31 december 2026), ook na afloop van die looptijd. Deze bepalingen gelden als afspraken tussen werkgever en werknemer. Uitgezonderd zijn bepalingen die volgens de wet alleen onder een geldende cao mogen worden toegepast; daarvoor gelden de wettelijke regels. Zodra werkgever aan een nieuwe cao Horeca is gebonden, gelden vanaf dat moment de bepalingen van die nieuwe cao.';
+const CAO_EINDE = new Date(2026, 11, 31);
 const fulltimeVan = bv => isHolding(bv) ? 40 : 38;
 // v0.33.5: deeltijd — het ingevulde maandsalaris is het fulltime bedrag; het deeltijdsalaris = fulltime × uren / fulltime-uren
 const naarRato = (v, uren, ft) => Math.round(bedrag(v) * uren / ft * 100) / 100;
@@ -139,6 +143,8 @@ function controleer(c) {
   if (c.proeftijd) {
     const duur = c.soort === 'bepaald' && c.start && c.eind ? (c.eind - c.start) / 864e5 : Infinity;
     if (c.soort === 'bepaald' && duur < 183) fouten.push('Bij een contract van 6 maanden of korter mag geen proeftijd worden afgesproken (art. 7:652 lid 4 BW).');
+    // v0.67.10: langer dan 1 maand kan bij een contract korter dan 2 jaar alleen via een geldende cao; die is er vanaf 1-1-2027 niet
+    else if (c.soort === 'bepaald' && duur < 729 && c.proeftijd > 1 && !isHolding(c.bv) && c.start > CAO_EINDE) fouten.push('Bij een contract korter dan 2 jaar is de proeftijd maximaal 1 maand (art. 7:652 BW). Langer kan alleen onder een geldende cao, en die is er vanaf 1 januari 2027 niet.');
     else if (c.soort === 'bepaald' && duur < 729 && c.proeftijd > 1) let_op.push('Bij een contract korter dan 2 jaar is de wettelijke proeftijd maximaal 1 maand (art. 7:652 BW). ' + (isHolding(c.bv) ? 'Voor de holding geldt geen cao, dus dit is de grens.' : 'tenzij de CAO Horeca langer toestaat. Controleer dit.'));
     else if (c.proeftijd > 2) fouten.push('De proeftijd is maximaal 2 maanden.');
   }
@@ -225,7 +231,7 @@ function bouw(p) {
   if (c.extra) A('extra', 'Aanvullende afspraken.', c.extra + '\n\nVoor zover deze aanvullende afspraken afwijken van de overige bepalingen van deze arbeidsovereenkomst, gaan deze aanvullende afspraken voor.');
 
   const plaats = plaatsUit(c.bvAdres);
-  A('nader', 'Nadere bepalingen.', 'Werkgever is bevoegd de in de onderhavige arbeidsovereenkomst opgenomen bepalingen eenzijdig te wijzigen, als werkgever bij de wijziging een zwaarwegend belang heeft.\n\nAlle hiervoor gesloten overeenkomsten komen met het sluiten van deze overeenkomst te vervallen. Nietigheid van een of meer bepalingen van de arbeidsovereenkomst leidt niet tot nietigheid van de andere bepalingen van deze overeenkomst.\n\nDeze overeenkomst wordt beheerst door het Nederlandse recht.\n\nBinnen de onderneming van de werkgever zijn huisregels van toepassing, welke als bijlage aan deze arbeidsovereenkomst wordt gehecht en daarvan deel uitmaakt. Werknemer verklaart door ondertekening van deze overeenkomst een kopie van de huisregels te hebben ontvangen en verklaart de bepalingen uit de huisregels na te komen. Werknemer is ermee bekend en stemt ermee in dat de huisregels eenzijdig door de werkgever kunnen worden gewijzigd.\n\n' + (isHolding(c.bv) ? 'Op deze overeenkomst is geen collectieve arbeidsovereenkomst (cao) van toepassing.' : 'Op deze overeenkomst is de CAO Horeca van toepassing.') + '\n\nOpgemaakt in tweevoud en getekend te ' + plaats + '.');
+  A('nader', 'Nadere bepalingen.', 'Werkgever is bevoegd de in de onderhavige arbeidsovereenkomst opgenomen bepalingen eenzijdig te wijzigen, als werkgever bij de wijziging een zwaarwegend belang heeft.\n\nAlle hiervoor gesloten overeenkomsten komen met het sluiten van deze overeenkomst te vervallen. Nietigheid van een of meer bepalingen van de arbeidsovereenkomst leidt niet tot nietigheid van de andere bepalingen van deze overeenkomst.\n\nDeze overeenkomst wordt beheerst door het Nederlandse recht.\n\nBinnen de onderneming van de werkgever zijn huisregels van toepassing, welke als bijlage aan deze arbeidsovereenkomst wordt gehecht en daarvan deel uitmaakt. Werknemer verklaart door ondertekening van deze overeenkomst een kopie van de huisregels te hebben ontvangen en verklaart de bepalingen uit de huisregels na te komen. Werknemer is ermee bekend en stemt ermee in dat de huisregels eenzijdig door de werkgever kunnen worden gewijzigd.\n\n' + (isHolding(c.bv) ? 'Op deze overeenkomst is geen collectieve arbeidsovereenkomst (cao) van toepassing.' : CAO_TEKST) + '\n\nOpgemaakt in tweevoud en getekend te ' + plaats + '.');
 
   // Nummeren en verwijzingen invullen
   const nr = {}; arts.forEach((a, i) => { nr[a.sleutel] = i + 1; });
@@ -305,4 +311,4 @@ function terugLezen(tekst) {
   return p;
 }
 
-module.exports = { naarRato, isHolding, fulltimeVan, bouw, lees, controleer, redigeer, terugLezen, eindVan, euro, parseDatum, nl, HUISREGELS };
+module.exports = { CAO_TEKST, naarRato, isHolding, fulltimeVan, bouw, lees, controleer, redigeer, terugLezen, eindVan, euro, parseDatum, nl, HUISREGELS };

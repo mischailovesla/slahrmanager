@@ -56,7 +56,7 @@ assert.ok(b.tekst.includes('geen collectieve arbeidsovereenkomst (cao) van toepa
 assert.ok(b.tekst.includes('tijd voor tijd') && !b.tekst.includes('Referentiefuncties'));
 assert.ok(b.tekst.includes('104 weken 70%') && b.tekst.includes('twee (2) wachtdagen') && !b.tekst.includes('95%'));
 b = m({});
-assert.ok(b.tekst.includes('38 urige werkweek') && b.tekst.includes('Pensioenfonds Horeca & Catering') && b.tekst.includes('CAO Horeca van toepassing') && b.tekst.includes('95%') && b.tekst.includes('één (1) wachtdag'));
+assert.ok(b.tekst.includes('38 urige werkweek') && b.tekst.includes('Pensioenfonds Horeca & Catering') && b.tekst.includes(CM.CAO_TEKST) && b.tekst.includes('95%') && b.tekst.includes('één (1) wachtdag'));
 // deeltijd: fulltime maandsalaris wordt naar rato omgerekend en genoemd
 b = m({ uren: 24, bedrag: '3800' });
 assert.ok(b.tekst.includes('gemiddeld 24 uur per week'));
@@ -91,3 +91,12 @@ tr = rondje({ fasering: { aan: true, fase1: { vorm: 'oproep', loon: 'uur', bedra
   ns: { aan: true, klasse: '1', prive: true, ingang: '2026-12-01' }, extra: 'Werknemer volgt een opleiding.\n\nDe kosten zijn voor werkgever.' });
 assert.strictEqual(tr.fasering.fase1.tot, '2026-11-30'); assert.strictEqual(tr.ns.klasse, '1'); assert.ok(tr.extra.includes('kosten zijn voor werkgever'));
 assert.throws(() => CM.terugLezen('Beste Lisa, dit is geen contract.'));
+
+// v0.67.10: proeftijd langer dan 1 maand (< 2 jaar) is vanaf 1-1-2027 een fout; daarvoor alleen een waarschuwing. Cao-tekst niet bij de holding.
+{
+  const p = (s, x) => m(Object.assign({ startdatum: s, proeftijd: 2 }, x));
+  assert.ok(p('2027-01-01').fouten.some(f => /maximaal 1 maand/.test(f))); assert.deepStrictEqual(p('2026-12-31').fouten, []);
+  assert.deepStrictEqual(m({ startdatum: '2027-01-11' }).fouten, []); assert.deepStrictEqual(p('2027-01-11', { maanden: 24 }).fouten, []);
+  assert.ok(m({}).tekst.includes(CM.CAO_TEKST)); assert.ok(!m({ bv: 'SLA Holding BV' }).tekst.includes(CM.CAO_TEKST));
+  console.log('contractmaatwerk cao OK');
+}
