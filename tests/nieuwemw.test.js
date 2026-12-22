@@ -120,4 +120,8 @@ assert.deepStrictEqual(vs({ status: 'contract_verstuurd' })[1], 'Wacht op handte
 assert.deepStrictEqual(vs({ status: 'getekend' }), ['hr', 'Zet in Shiftbase', 'oranje']);
 assert.deepStrictEqual(vs({ status: 'klaar_voor_rooster', shiftbase_id: '1' })[0], 'klaar'); assert.deepStrictEqual(vs({ status: 'klaar_voor_rooster', aanbod: { startdatum: '2026-12-22' } })[0], 'sm');
 assert.strictEqual(vs({ status: 'klaar_voor_rooster', id_origineel_gezien_op: 'x' }), null); assert.strictEqual(vs({ status: 'uit_dienst' }), null);
+// v0.68.1: contracturen uit het contractpaneel, salaris naar rato in het contract
+assert.strictEqual(NC.urenUit('32,5'), '32.5'); assert.throws(() => NC.urenUit('')); assert.throws(() => NC.urenUit('0')); assert.throws(() => NC.urenUit('60')); assert.throws(() => NC.urenUit('abc'));
+f = NC.formulier(rec({ functie: 'SM', startdatum: '2027-01-01', vorm: 'vaste_uren', duur: 'bepaald', uren: NC.urenUit('32') }), gv, { bedrag: '3200' }); b = CM.bouw(f.p);
+assert.ok(/2\.694,74/.test(b.tekst) && /2\.694,74/.test(b.samenvatting), b.samenvatting);
 console.log('nieuwemw tests OK');

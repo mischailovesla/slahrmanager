@@ -2,6 +2,9 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.68.1', datum: '22-12-2026', titel: 'Contract: uren per week naast het salaris', punten: [
+    'Bij een contract met vaste uren vul je de <b>contracturen per week</b> nu direct naast het fulltime salaris in. Eronder zie je meteen het <b>salaris naar rato</b>, zoals het in het contract komt.'
+  ] },
   { nummer: '0.68.0', datum: '22-12-2026', titel: 'Overzicht: lopende onboarding erbij, rustiger beeld', punten: [
     'Rechts op het Overzicht staat <b>Lopende onboarding</b>: wie er bezig is, de startdatum en de <b>volgende stap</b>. Vetgedrukt met een pijl = HR is aan zet.',
     '<b>Training & beheer</b> staat op de achtergrond: ingeklapt onderaan de takenlijst, zonder tegel. Die taken tellen niet meer mee in de tellers bovenaan.',

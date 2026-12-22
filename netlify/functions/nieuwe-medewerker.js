@@ -91,7 +91,7 @@ function openbaar(r, magZien, formulieren) {
     const vb = IC.verblijfBlokkadeUit(formulieren, N.naamVan(r), r.email, new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' })), startNL(r));
     if (vb.redenen.length || vb.aandacht.length) verblijf = { blokkade: vb.redenen, aandacht: vb.aandacht };
   }
-  return { bedragBekend, verblijf, id: r.id, naam: N.naamVan(r), voornaam: r.voornaam, tussenvoegsel: r.tussenvoegsel, achternaam: r.achternaam, email: r.email, taal: r.taal, winkel: r.winkel_code, aanbod,
+  return { fulltime: CM.fulltimeVan((require('./_lib/config').WINKEL_BV_MAP[r.winkel_code] || {}).bv), bedragBekend, verblijf, id: r.id, naam: N.naamVan(r), voornaam: r.voornaam, tussenvoegsel: r.tussenvoegsel, achternaam: r.achternaam, email: r.email, taal: r.taal, winkel: r.winkel_code, aanbod,
     status: r.status, voortgang: r.voortgang, id_type: r.id_type, id_bestanden: (r.id_bestanden || []).map(b => ({ key: b.key, naam_orig: b.naam_orig, bytes: b.bytes, mime: b.mime })),
     id_ontvangen_op: r.id_ontvangen_op, uitgenodigd_op: r.uitgenodigd_op, laatste_herinnering: r.laatste_herinnering, aantal_herinneringen: r.aantal_herinneringen || 0, gegevens_binnen_op: r.gegevens_binnen_op, aangemaakt_door: r.aangemaakt_door,
     id_geldig_tot: r.id_geldig_tot, id_verloop: ID.verloopStatus(r.id_geldig_tot), id_gecontroleerd_op: r.id_gecontroleerd_op, id_gecontroleerd_door: r.id_gecontroleerd_door, id_origineel_gezien_op: r.id_origineel_gezien_op,
@@ -205,6 +205,8 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
   if (actie === 'contract-voorbeeld' || actie === 'contract-versturen') {
     if (['ingetrokken', 'uit_dienst'].includes(r.status)) throw new Error('Deze medewerker is afgesloten.');
     const test = !!p.test;
+    // v0.68.1: contracturen direct in het contractpaneel; worden bij het echte versturen in het aanbod bewaard
+    if ((r.aanbod || {}).vorm === 'vaste_uren' && p.uren !== undefined) r.aanbod = Object.assign({}, r.aanbod, { uren: NC.urenUit(p.uren) });
     if (actie === 'contract-versturen' && !test && !['gecontroleerd', 'contract_verstuurd'].includes(r.status)) throw new Error('Controleer eerst de ID-kopie (status "Gecontroleerd") voordat je het echte contract verstuurt. Testen naar jezelf kan altijd.');
     if (actie === 'contract-versturen' && !test && r.status === 'contract_verstuurd' && !p.opnieuw) throw new Error('Het contract is al verstuurd. Vink "opnieuw versturen" aan als je het echt nog een keer wilt sturen.');
     const magZien = await SI.mag(g.email), echt = actie === 'contract-versturen' && !test;

@@ -85,4 +85,7 @@ function formulier(r, gegevens, opties) {
   return { fouten, let_op, p, loon, proeftijd, einddatum: iso(eind) };
 }
 
-module.exports = { BASIS, leeftijdOp, caoUurloon, proeftijdVoor, adresUit, formulier };
+// v0.68.1: contracturen per week uit het contractpaneel (komma of punt)
+function urenUit(v) { const s = String(v == null ? '' : v).trim().replace(',', '.'), u = Number(s); if (!s || !(u > 0) || u > 48) throw new Error('Vul het aantal contracturen per week in (tussen 1 en 48).'); return String(u); }
+
+module.exports = { urenUit, BASIS, leeftijdOp, caoUurloon, proeftijdVoor, adresUit, formulier };
