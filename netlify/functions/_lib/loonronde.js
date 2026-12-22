@@ -118,7 +118,12 @@ function bouwContext(users, med) {
   const vastNamen = new Set((C.VASTLONER_NAMEN || []).map(normNaam)), uitgesloten = new Set((C.SB_UITGESLOTEN_NAMEN || []).map(normNaam));
   const extra = (C.VASTLONER_EXTRA || []).map(x => String(x).toLowerCase()), uitsl = (C.VASTLONER_UITSLUITEN || []).map(x => String(x).toLowerCase());
   const isVast = uid => { const u = byId[uid]; if (!u) return false; if (u.email && uitsl.indexOf(u.email) > -1) return false; return vastIds.has(uid) || vastNamen.has(normNaam(u.naam)) || (u.email && extra.indexOf(u.email) > -1); };
-  const isUurloner = uid => { const u = byId[uid]; return !!u && !u.anon && !isVast(uid) && !uitgesloten.has(normNaam(u.naam)); };
+  const meerNamen = new Set((C.VAST_MET_MEERUREN_NAMEN || []).map(normNaam));
+  // Vastloner met meeruren (bv. 12-uurscontract): staat bij de vastloners én met al haar uren in de uurloners-uitdraai
+  const isMeeruren = uid => { const u = byId[uid]; return !!u && isVast(uid) && meerNamen.has(normNaam(u.naam)); };
+  // Zuivere uurloner = geen vastloner; voor de ziektecontrole (0 uur) tellen vastloners met meeruren niet mee (zij staan op contracturen)
+  const isZuiverUurloner = uid => { const u = byId[uid]; return !!u && !u.anon && !isVast(uid) && !uitgesloten.has(normNaam(u.naam)); };
+  const isUurloner = uid => { const u = byId[uid]; return !!u && !u.anon && (!isVast(uid) || isMeeruren(uid)) && !uitgesloten.has(normNaam(u.naam)); };
   const medById = {}; for (const m of med || []) medById[String(m.id)] = m;
   // Keuken, inpak, HQ e.d. regelt Jop: wie geen winkelteam heeft en wél in zo'n team zit, hoort niet in de loonronde
   const isBuiten = uid => {
@@ -129,7 +134,7 @@ function bouwContext(users, med) {
     return teams.some(t => C.LOONRONDE_BUITEN_TEAMS.test(String(t.name))) || !!(m && C.LOONRONDE_BUITEN_TEAMS.test(String(m.winkelNaam || '')));
   };
   const eerste = (users || []).map(r => rec1(r, 'User')).find(u => u && u.id != null) || {};
-  return { byId, isVast, isUurloner, isBuiten, medById, userSleutels: Object.keys(eerste) };
+  return { byId, isVast, isUurloner, isZuiverUurloner, isMeeruren, isBuiten, medById, userSleutels: Object.keys(eerste) };
 }
 function plaatsVan(dept, teamId, depNaam, teamNaam) {
   const code = (C.SB_DEPT_CODE || {})[dept];
@@ -161,7 +166,7 @@ function verwerkUren(tsLijst, ctx, teams, depts, p) {
     const open = /pend|open|wacht/.test(st);
     if (open) { openUren += uren; openAantal++; }
     const k = uid + '|' + pl.bv + '|' + pl.winkel;
-    const r = per[k] || (per[k] = { userId: uid, pnr: ctx.byId[uid].pnr || '', naam: ctx.byId[uid].naam, bv: pl.bv, winkel: pl.winkel, uren: 0, openUren: 0, einde: ctx.byId[uid].enddate && ctx.byId[uid].enddate !== '0000-00-00' ? ctx.byId[uid].enddate : '' });
+    const r = per[k] || (per[k] = { userId: uid, pnr: ctx.byId[uid].pnr || '', naam: ctx.byId[uid].naam, bv: pl.bv, winkel: pl.winkel, meeruren: ctx.isMeeruren(uid), uren: 0, openUren: 0, einde: ctx.byId[uid].enddate && ctx.byId[uid].enddate !== '0000-00-00' ? ctx.byId[uid].enddate : '' });
     r.uren += uren; if (open) r.openUren += uren;
     (perDag[uid] = perDag[uid] || {})[datum] = r2(((perDag[uid] || {})[datum] || 0) + uren);
   }
@@ -176,7 +181,9 @@ function verwerkUren(tsLijst, ctx, teams, depts, p) {
   const zonderPnr = [...new Set(regels.filter(r => !r.pnr).map(r => r.naam))];
   if (regels.length && zonderPnr.length === new Set(regels.map(r => r.naam)).size) waarschuwingen.push('Geen enkel personeelsnummer gevonden in de Shiftbase-gegevens. Beschikbare velden per medewerker: ' + (ctx.userSleutels || []).join(', ') + '. Geef deze lijst door, dan wijs ik het juiste veld aan.');
   else if (zonderPnr.length) waarschuwingen.push(zonderPnr.length + ' medewerker(s) zonder personeelsnummer in Shiftbase (' + zonderPnr.slice(0, 8).join(', ') + (zonderPnr.length > 8 ? ' …' : '') + '). Vul het nummer aan bij de medewerker in Shiftbase of geef het door aan Mahdia.');
-  return { regels, perBv, totaal: { uren: r2(regels.reduce((n, r) => n + r.uren, 0)), medewerkers: medew.size, regels: regels.length }, afgewezen, vastOvergeslagen, buiten: { uren: r2(buitenUren), medewerkers: buitenIds.size }, waarschuwingen, perDag };
+  const meerNamen = [...new Set(regels.filter(r => r.meeruren).map(r => r.naam))];
+  const voetnoot = meerNamen.length ? '* ' + meerNamen.join(', ') + ': vastloner met contracturen (via de aanlevering van de 18e al uitbetaald). Hier staan al haar gewerkte uren; Mahdia rekent zelf de meeruren uit (gewerkt min contracturen).' : '';
+  return { regels, voetnoot, perBv, totaal: { uren: r2(regels.reduce((n, r) => n + r.uren, 0)), medewerkers: medew.size, regels: regels.length }, afgewezen, vastOvergeslagen, buiten: { uren: r2(buitenUren), medewerkers: buitenIds.size }, waarschuwingen, perDag };
 }
 // Ziekmeldingen van uurloners: staan alle ziektedagen op 0 uur?
 function ziekteControle(absLijst, typeMap, ctx, perDag, p) {
@@ -184,7 +191,7 @@ function ziekteControle(absLijst, typeMap, ctx, perDag, p) {
   let ziekeRegels = 0;
   for (const a0 of absLijst || []) {
     const a = rec1(a0, 'Absentee'), uid = String(a.user_id || '');
-    if (!uid || !ctx.isUurloner(uid) || ctx.isBuiten(uid)) continue;
+    if (!uid || !ctx.isZuiverUurloner(uid) || ctx.isBuiten(uid)) continue;
     if (a.deleted === true || String(a.deleted) === '1') continue;
     const status = String(a.status || ''), sl = status.toLowerCase();
     if (sl.indexOf('declin') > -1 || sl.indexOf('reject') > -1) continue;
@@ -343,8 +350,9 @@ function maakXlsx(bladen) {
   return Z.schrijf(ent);
 }
 function uurlonersBladen(res) {
-  const u = res.uren.regels.map(r => [r.pnr || '', r.userId, r.bv, r.winkel, r.naam, r.uren, r.openUren || '', r.einde ? ddmm(r.einde) : '']);
+  const u = res.uren.regels.map(r => [r.pnr || '', r.userId, r.bv, r.winkel, r.naam + (r.meeruren ? ' *' : ''), r.uren, r.openUren || '', r.einde ? ddmm(r.einde) : '']);
   u.push([], ['', '', '', '', 'TOTAAL', res.uren.totaal.uren, '', '']);
+  if (res.uren.voetnoot) u.push([], ['', '', '', '', res.uren.voetnoot]);
   const z = [];
   for (const m of res.ziekte.medewerkers) {
     const periodes = m.periodes.map(x => x.start + (x.eind !== x.start ? ' t/m ' + x.eind : '')).join('; ');

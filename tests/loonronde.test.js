@@ -195,3 +195,22 @@ assert.deepStrictEqual(speciaal.rijen[0], ['A & B <C> "D"', 1.25]);
   assert.ok(!mailN.text.includes('Sla Maker') && !mailN.text.includes('Getrokken'));
   assert.ok(L.bouwMutatieMail(vlM, { uitdienst: [], controle: [], venster: { van: 'a', tot: 'b' } }, 'M').text.includes('Geen nieuwe vastloners in deze periode.'));
 }
+
+// 7. Vastloner met meeruren (Lennon, 12-uurscontract): vastloner én met al haar uren in de uurloners-uitdraai (met *)
+{
+  assert.ok(C.VASTLONER_NAMEN.includes('Lennon Spaapen') && C.VAST_MET_MEERUREN_NAMEN.includes('Lennon Spaapen'));
+  const usersL = users.concat([gebruiker('8', 'Lennon', 'Spaapen', 'lennon@x.nl', teamCB)]);
+  const medL = med.concat([{ id: '8', naam: 'Lennon Spaapen', email: 'lennon@x.nl', functie: 'SLA-maker', winkelNaam: 'Ceintuurbaan', winkelBv: 'SLA Ceintuur BV', contractUren: 12 }]);
+  const tsL = timesheets.concat([ts('2026-10-06', '8', 5), ts('2026-10-13', '8', 4)]);
+  const absL = absentees.concat([abs('8', '1019458', '2026-10-20', '2026-10-20', 0)]);   // ziek op 0 uur: voor een vastloner juist niet de 0-uren-controle
+  const rl = L.berekenUurloners({ timesheets: tsL, users: usersL, teams: [], depts, absentees: absL, typeMap: C.VL_TYPE_MAP, med: medL }, L.periode(2026, 10));
+  const len = rl.uren.regels.find(r => r.naam === 'Lennon Spaapen');
+  assert.ok(len && len.uren === 9 && len.meeruren === true);                                   // al haar uren, gemarkeerd
+  assert.ok(rl.uren.regels.filter(r => r.naam !== 'Lennon Spaapen').every(r => !r.meeruren));
+  assert.ok(/^\* Lennon Spaapen/.test(rl.uren.voetnoot));
+  assert.ok(!rl.ziekte.medewerkers.some(m => m.naam === 'Lennon Spaapen'));                    // niet in de 0-uur-ziektecontrole
+  assert.ok(V.bepaalVastloners(medL).some(v => v.naam === 'Lennon Spaapen'));                  // wél bij de vastloners (18e)
+  const bl = L.uurlonersBladen(rl);
+  assert.ok(bl[0].rijen.some(r => r[4] === 'Lennon Spaapen *'));
+  assert.ok(bl[0].rijen.some(r => /^\* Lennon Spaapen/.test(String(r[4]))));                    // voetnoot in de Excel
+}

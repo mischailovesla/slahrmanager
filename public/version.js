@@ -2,6 +2,11 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.8', datum: '22-12-2026', titel: 'Loonadministratie: vastloner met meeruren (Lennon)', punten: [
+    '<b>Lennon Spaapen</b> (12-uurscontract) staat nu bij de <b>vastloners</b>: haar contracturen gaan mee in de aanlevering van de 18e, samen met de andere vastloners.',
+    'In de <b>uurloners-uitdraai</b> (6e) en de Excel staan ook <b>al haar gewerkte uren</b>, met een <b>*</b> achter haar naam en een voetnoot. Mahdia rekent zelf de meeruren uit (gewerkt min contracturen).',
+    'Haar ziekte wordt niet meer gecontroleerd op 0 uur: als vastloner hoort ziekte bij haar op de contracturen te staan.'
+  ] },
   { nummer: '0.67.7', datum: '17-12-2026', titel: 'Loonadministratie: nieuwe vastloners in de mail aan Mahdia', punten: [
     'De mail aan Mahdia (18e) heeft een nieuw blok <b>Nieuw in dienst - eerste vastloon</b>: store managers en junior store managers met vaste uren die in de periode (18e t/m 17e) starten, met functie, winkel, startdatum, contracturen en het <b>maandbedrag</b> uit het contract.',
     'Is het maandbedrag niet vastgelegd, dan staat er <b>[nog invullen]</b> in de mail en krijg je een melding om het zelf aan te vullen. Dit geldt voor medewerkers die via <b>Nieuwe medewerker</b> zijn aangemaakt.'
