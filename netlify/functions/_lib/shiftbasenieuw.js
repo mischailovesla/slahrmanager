@@ -31,6 +31,9 @@ function dagen(uren) { // contracturen gelijk over ma-vr; de som klopt altijd pr
   const u = Math.round((Number(uren) || 0) * 100), per = Math.floor(u / 5), d = {}; ['mo', 'tu', 'we', 'th'].forEach(k => { d[k] = per / 100; }); d.fr = (u - per * 4) / 100; d.sa = 0; d.su = 0; return d;
 }
 
+// v0.67.13: de Shiftbase-API bewaart als einddatum de dag NA de laatste contractdag (scherm 31-12-2026 = API 2027-01-01; bewezen 22-12-2026)
+const dagErna = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)).toISOString().slice(0, 10) : null; };
+
 function plan(r, gegevens, sb, vandaag) {
   vandaag = vandaag || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
   const fouten = [], let_op = [], c = r.contract_gegevens, w = C.WINKEL_BV_MAP[r.winkel_code], dept = afdelingVan(r.winkel_code), g = gegevens || {};
@@ -74,7 +77,7 @@ function plan(r, gegevens, sb, vandaag) {
   const payload = {
     User: { first_name: r.voornaam, prefix: r.tussenvoegsel || '', last_name: r.achternaam, email: r.email, locale: r.taal === 'EN' ? 'en-GB' : 'nl-NL', team_id: team.waarde, department_id: dept, notify_employee: false,
       startdate: c.start, hire_date: c.start, birthdate: geb || null, street_address: g.adres || '', post_code: g.postcode || '', city: g.woonplaats || '', mobile_nr: g.mobiel || '' },
-    Contract: [Object.assign({ department_id: dept, contract_type_id: type.waarde, function: functie, wage: loon.toFixed(2), wage_tax: heffing.waarde === 'true', startdate: c.start, enddate: eind }, dagen(c.vorm === 'oproep' ? 0 : c.uren), { note: '' }, verlof.waarde !== '{}' ? { time_off_accrual: JSON.parse(verlof.waarde) } : {})],
+    Contract: [Object.assign({ department_id: dept, contract_type_id: type.waarde, function: functie, wage: loon.toFixed(2), wage_tax: heffing.waarde === 'true', startdate: c.start, enddate: dagErna(eind) }, dagen(c.vorm === 'oproep' ? 0 : c.uren), { note: '' }, verlof.waarde !== '{}' ? { time_off_accrual: JSON.parse(verlof.waarde) } : {})],
     Team: [team.waarde], UsersGroup: [{ department_id: dept, group_id: groep.waarde }], Skill: []
   };
   const wie = v => v.van.slice(0, 2).join(' en ') + (v.van.length > 2 ? ' en ' + (v.van.length - 2) + ' anderen' : '');
@@ -98,4 +101,4 @@ async function post(pad, inhoud) {
   const e = new Error(rs.status === 401 || rs.status === 403 ? 'De Shiftbase-sleutel mag dit niet (HTTP ' + rs.status + '). Geef de sleutel in Shiftbase rechten om medewerkers en contracten aan te maken.' : 'Shiftbase: ' + (m.status_message || 'HTTP ' + rs.status) + v);
   e.zeker = rs.status >= 400 && rs.status < 500 && rs.status !== 408; throw e;
 }
-module.exports = { plan, haal, post, uurloonUit, dagen, soortVan, afdelingVan, meest };
+module.exports = { dagErna, plan, haal, post, uurloonUit, dagen, soortVan, afdelingVan, meest };

@@ -11,7 +11,7 @@ const g = { geboortedatum: '01-05-2000', adres: 'Straat 1', postcode: '1011 AA',
 const r = (c, x) => Object.assign({ voornaam: 'Test', tussenvoegsel: 'van', achternaam: 'Persoon', email: 'nieuw@x.nl', taal: 'NL', winkel_code: 'KP', contract_gegevens: Object.assign({ functie: 'SLA_MAKER', vorm: 'oproep', uren: '', loonsoort: 'uur', bedrag: '15.29', start: '2027-01-11', eind: '2027-08-10' }, c) }, x);
 // Sla maker
 let p = SN.plan(r(), g, sb, dag); assert.deepStrictEqual(p.fouten, [], p.fouten.join()); let c = p.payload.Contract[0];
-assert.deepStrictEqual([c.contract_type_id, c.wage, c.startdate, c.enddate, c.mo, c.fr, c.department_id, c.wage_tax], ['1', '15.29', '2027-01-11', '2027-08-10', 0, 0, KP, true]); assert.ok(!('time_off_accrual' in c));
+assert.deepStrictEqual([c.contract_type_id, c.wage, c.startdate, c.enddate, c.mo, c.fr, c.department_id, c.wage_tax], ['1', '15.29', '2027-01-11', '2027-08-11', 0, 0, KP, true]); assert.ok(!('time_off_accrual' in c));
 assert.deepStrictEqual(p.payload.Team, ['T1']); assert.deepStrictEqual(p.payload.UsersGroup, [{ department_id: KP, group_id: 'G-maker' }]); assert.strictEqual(p.payload.User.birthdate, '2000-05-01');
 assert.ok(!/123456782|NL00/.test(JSON.stringify(p.payload)), 'geen BSN/IBAN'); assert.ok(!('ssn' in p.payload.User) && !('banknr' in p.payload.User));
 // Store Manager: maandsalaris → uurloon zoals Shiftbase, uren verdeeld, onbepaald, rechten van store managers
