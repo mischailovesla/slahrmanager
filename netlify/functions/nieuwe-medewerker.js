@@ -208,6 +208,8 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     if (actie === 'contract-versturen' && !test && !['gecontroleerd', 'contract_verstuurd'].includes(r.status)) throw new Error('Controleer eerst de ID-kopie (status "Gecontroleerd") voordat je het echte contract verstuurt. Testen naar jezelf kan altijd.');
     if (actie === 'contract-versturen' && !test && r.status === 'contract_verstuurd' && !p.opnieuw) throw new Error('Het contract is al verstuurd. Vink "opnieuw versturen" aan als je het echt nog een keer wilt sturen.');
     const magZien = await SI.mag(g.email), echt = actie === 'contract-versturen' && !test;
+    // v0.67.12: eerst kijken of de database klaar is; anders gaat de mail weg en kan de status niet worden bewaard
+    if (echt && !('contract_rij' in r && 'contract_gegevens' in r)) throw new Error('Het contract is NIET verstuurd: de database mist nog kolommen. Voer 0030_medewerkers_contract.sql en 0031_medewerkers_shiftbase.sql uit in de Supabase SQL Editor.');
     // Een al vastgelegd maandbedrag is niet via een voorbeeld of test op te vragen zonder salarisinzage
     if (!magZien && !echt && !p.bedrag && (r.aanbod || {}).bedrag && (r.aanbod || {}).vorm !== 'oproep') await SI.eis(g.email, 'Dit contract');
     // v0.67.9: Wet arbeid vreemdelingen, zelfde blokkade als Contract op maat. Lukt de controle niet, dan gaat er geen echt contract uit.

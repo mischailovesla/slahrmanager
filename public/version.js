@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.67.12', datum: '22-12-2026', titel: 'Nieuwe medewerker: status weer zichtbaar', punten: [
+    'De kolom <b>Status</b> schoof weg achter de naam doordat de knoppen te breed waren. De knoppen staan nu op meerdere regels, zodat alles in beeld blijft.',
+    'Mist de database nog een update, dan wordt het contract niet meer verstuurd en zie je welk bestand de beheerder moet uitvoeren.'
+  ] },
   { nummer: '0.67.11', datum: '22-12-2026', titel: 'Nieuwe medewerker: na het tekenen in één klik in Shiftbase', punten: [
     'Is het contract getekend, dan verschijnt bij <b>Nieuwe medewerker</b> de knop <b>Zet in Shiftbase</b>. Je ziet eerst wat er in Shiftbase komt; pas na <b>Klopt, zet in Shiftbase</b> worden het account, het contract en het uurloon aangemaakt.',
     'Team, contracttype, verlofopbouw en rechten worden overgenomen van collega’s met dezelfde functie. BSN, IBAN en ID-gegevens gaan niet mee.',

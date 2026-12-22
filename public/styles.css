@@ -414,3 +414,4 @@ td .lay-sub.cel-kort{max-width:200px}
 /* v0.67.3: Nieuwe medewerker: formulier breder, lijst ernaast; onder 1250px onder elkaar */
 .nm-grid{grid-template-columns:minmax(440px,520px) minmax(0,1fr)}@media(max-width:1250px){.nm-grid{grid-template-columns:1fr}}
 .nm-grid .fg input[type=number]{width:100%}
+#nm-lijst td.nm-acties{white-space:normal;min-width:200px;line-height:2.5}#nm-lijst td.nm-acties .btn{white-space:nowrap}

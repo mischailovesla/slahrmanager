@@ -54,7 +54,7 @@
     if (m.status !== 'ingetrokken' && m.status !== 'uit_dienst') acties += '<button class="btn bd bsm" data-nm="intrekken" data-id="' + esc(m.id) + '" type="button">Intrekken</button>';
     return '<tr><td><strong>' + esc(m.naam) + '</strong><br><span style="color:#888;font-size:.76rem">' + esc(m.email) + ' · ' + esc(m.winkel) + ' · ' + esc(m.taal) + (info ? '<br>' + esc(info) : '') + '</span></td>'
       + '<td><span class="badge ' + st[1] + '">' + esc(st[0]) + '</span><br><span style="color:#888;font-size:.74rem">' + (m.uitgenodigd_op ? 'uitgenodigd ' + kort(m.uitgenodigd_op) : '') + (m.aantal_herinneringen ? ' · ' + m.aantal_herinneringen + '× herinnerd' : '') + '</span>' + vlaggen(m) + '</td>'
-      + '<td>' + stap(v.gegevens, 'Gegevens') + stap(v.id, 'ID') + stap(v.loon, 'Loonheffing') + '</td><td style="white-space:nowrap">' + acties + '</td></tr>';
+      + '<td>' + stap(v.gegevens, 'Gegevens') + stap(v.id, 'ID') + stap(v.loon, 'Loonheffing') + '</td><td class="nm-acties">' + acties + '</td></tr>';
   }
   function tekenLijst() {
     var rijen = data.medewerkers;
