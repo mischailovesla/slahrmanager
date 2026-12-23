@@ -283,7 +283,7 @@ exports.handler = beveiligd('nieuwe-medewerker', async (event, g) => {
     let staart = '';
     try { await klaar(id, 'Account en contract aangemaakt in Shiftbase, start ' + N.nlDatum(x.contract_gegevens.start)); } catch (e) { console.warn('shiftbase_id bewaren:', e.message); staart = ' Let op: het dashboard kon dit niet vastleggen (' + e.message + '). Klik niet opnieuw op aanmaken, maar op Koppelen.'; }
     if (p.uitnodigen) { try { await SN.post('users/invite', { ids: [Number(id)] }); staart = ' De uitnodiging van Shiftbase is verstuurd.' + staart; } catch (e) { staart = ' De uitnodiging is NIET verstuurd (' + e.message + '); doe dat in Shiftbase.' + staart; } }
-    require('./_lib/shiftbase').getMedewerkers(true).catch(() => {});
+    await require('./_lib/shiftbase').verversKopie().catch(e => console.warn('shiftbase-kopie:', e.message)); // v0.72.0: pas nadat het id is bewaard
     return { bericht: naam + ' staat in Shiftbase.' + staart, shiftbase_id: id };
   }
   if (actie === 'id-bekijken') {

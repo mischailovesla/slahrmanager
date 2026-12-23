@@ -214,6 +214,9 @@ Allowlist = tabel `hr_toegang` in Supabase (Table Editor). `actief=false` zet ie
 ## Gegevensbron: Supabase (stap 6) of Google Sheets
 `DATA_BRON=supabase` laat alle endpoints en checks via `_lib/data.js` op de tabellen uit migratie `0006` werken; leeg = Google Sheets via `_lib/sheets.js`. Alle code praat alleen met `_lib/db.js`. De import (Beheer → Gegevens & export, alleen rol `admin`) leest de sheets altijd rechtstreeks en is idempotent (upsert op `rij`); na de omschakeling is importeren geblokkeerd. Tabellen en kolommen staan in `_lib/tabellen.js` (kolom A = index 0, alle waarden tekst). Archief = `gearchiveerd_op/door/bron` op de rij. Oude Google-Forms-uploads (Drive-links) staan in `hr_formulier_reacties`; nieuwe uploads in `hr_uploads`.
 
+## Kopie van Shiftbase (v0.72.0)
+`sched-shiftbase-kopie` zet elke 15 minuten medewerkers, contracten en contracttypen in `hr_shiftbase_kopie` (migratie `0033`). `SB.getMedewerkers(false)`, `getContractenPerUser(false)` en `getGebruikers()` lezen die kopie als hij maximaal 20 minuten oud is, anders live. `true` = altijd live (checks, contracttaken). Reageert Shiftbase niet, dan geldt een kopie tot 7 dagen oud. Nieuw veld nodig? Toevoegen in `slank()` in `_lib/sbkopie.js`; nooit loon, BSN of IBAN. Zonder de migratie werkt alles zoals voorheen (live).
+
 ## Extra dossier-tabs
 `DOSSIER_EXTRA_TABS` in `netlify/functions/_lib/config.js` — per tab sheet-ID, tabnaam en de kolomindex van naam/e-mail/datum. Zodra Waarschuwing.gs, Proeftijd.gs, Korting.gs en Beschikbaarheid.gs zijn aangeleverd worden die hier ingevuld (Brieven heeft al een eigen sectie).
 

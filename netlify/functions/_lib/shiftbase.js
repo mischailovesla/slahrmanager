@@ -153,27 +153,59 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
   return out;
 }
 
-// Cache per function-instance (10 min, zoals CacheService in Apps Script)
-let _cache = { t: 0, v: null };
-let _medBezig = null; // v0.71.0: gelijktijdige aanvragen delen één ophaalactie
-function getMedewerkers(forceer) {
-  if (!forceer && _cache.v && _cache.t > Date.now()) return Promise.resolve(_cache.v);
-  if (forceer) return haalMedewerkers(); // na een wijziging nooit een al lopende (oudere) aanvraag hergebruiken
-  if (!_medBezig) _medBezig = haalMedewerkers().finally(() => { _medBezig = null; });
-  return _medBezig;
+// v0.72.0: medewerkers, contracten en contracttypen komen uit de kopie in onze eigen database (sbkopie.js) als die maximaal 20 minuten oud is.
+// forceer = altijd live uit Shiftbase. Is er geen bruikbare kopie, dan live zoals voorheen; reageert Shiftbase niet, dan de laatste kopie.
+let _bron = { t: 0, v: null }, _bronBezig = null, _liveBezig = null;
+function haalLive() {
+  if (!_liveBezig) _liveBezig = (async () => {
+    const [u, c, ct] = await Promise.allSettled([sbGet('users'), sbGet('contracts'), sbGet('contract_types')]);
+    [['contracts', c], ['contract_types', ct]].forEach(([n, x]) => { if (x.status === 'rejected') console.warn(n + ':', x.reason.message); });
+    return { users: u.value || null, contracts: c.value || null, contract_types: ct.value || null, fout: u.reason || null, compleet: [u, c, ct].every(x => x.status === 'fulfilled') };
+  })().finally(() => { _liveBezig = null; });
+  return _liveBezig;
 }
-async function haalMedewerkers() {
-  // v0.71.0: de drie lijsten tegelijk in plaats van na elkaar. Alleen 'users' is onmisbaar.
-  const zacht = (pad) => sbGet(pad).catch(e => { console.warn(pad + ':', e.message); return []; });
-  let users, cons, ct;
-  try { [users, cons, ct] = await Promise.all([sbGet('users'), zacht('contracts'), zacht('contract_types')]); }
-  catch (e) { if (_cache.v) { console.warn('Shiftbase storing, laatst bekende lijst gebruikt:', e.message); _cache.t = Date.now() + 120000; return _cache.v; } throw e; }
+function onthoudBron(v, ms) { _bron = { t: Date.now() + ms, v }; return v; }
+async function bronnen(forceer) {
+  if (forceer) { const v = await haalLive(); return v.compleet ? onthoudBron(v, 600000) : v; }
+  if (_bron.v && _bron.t > Date.now()) return _bron.v;
+  if (!_bronBezig) _bronBezig = (async () => {
+    const K = require('./sbkopie'), k = await K.lees(), oud = k ? Date.now() - k.t : Infinity;
+    if (oud < K.FRIS_MS) return onthoudBron(k, Math.min(600000, Math.max(30000, K.FRIS_MS - oud)));
+    const v = await haalLive();
+    if (v.compleet) return onthoudBron(v, 600000);
+    if (k && oud < K.NOOD_MS) { console.warn('Shiftbase storing, kopie van ' + new Date(k.t).toISOString() + ' gebruikt'); return onthoudBron(k, 120000); }
+    return v;
+  })().finally(() => { _bronBezig = null; });
+  return _bronBezig;
+}
+// Kopie vernieuwen: elke 15 minuten (sched-shiftbase-kopie) en direct nadat het dashboard zelf iets in Shiftbase heeft gezet
+async function verversKopie() {
+  const v = await haalLive();
+  if (!v.compleet) throw new Error('Shiftbase gaf geen volledig antwoord' + (v.fout ? ': ' + v.fout.message : ''));
+  onthoudBron(v, 600000);
+  return require('./sbkopie').bewaar(v);
+}
+// Afgeleide lijsten, opnieuw berekend zodra de bron nieuw is
+let _cache = { bron: null, v: null };
+async function getMedewerkers(forceer) {
+  const b = await bronnen(forceer);
+  if (!b.users) { if (_cache.v) { console.warn('Shiftbase storing, laatst bekende lijst gebruikt:', (b.fout || {}).message); return _cache.v; } throw b.fout || new Error('Shiftbase gaf geen medewerkers terug'); }
+  if (_cache.bron === b && _cache.v) return _cache.v;
   // Contracttypen (Bepaalde tijd / Onbepaalde tijd / Oproep ...) - id -> naam
-  const typeNamen = {};
-  for (const rec of ct || []) { const x = (rec && rec.ContractType) || rec || {}; if (x.id) typeNamen[String(x.id)] = String(x.name || '').trim(); }
-  const med = verwerk(users, cons, typeNamen);
-  _cache = { t: Date.now() + 600000, v: med };
-  return med;
+  const v = verwerk(b.users, b.contracts || [], typeNamenVan(b.contract_types));
+  _cache = { bron: b, v };
+  return v;
+}
+// Alle gebruikers in Shiftbase-vorm, ook wie uit dienst is. Alleen de velden uit sbkopie.slank zijn gegarandeerd aanwezig.
+async function getGebruikers() {
+  const b = await bronnen(false);
+  if (!b.users) throw b.fout || new Error('Shiftbase gaf geen medewerkers terug');
+  return b.users;
+}
+function typeNamenVan(ct) {
+  const uit = {};
+  for (const rec of ct || []) { const x = (rec && rec.ContractType) || rec || {}; if (x.id) uit[String(x.id)] = String(x.name || '').trim(); }
+  return uit;
 }
 
 // Vakantie-/verlofsaldo-ish: goedgekeurde afwezigheden van 1 medewerker (laatste 12 maanden + 6 vooruit)
@@ -193,13 +225,12 @@ async function getVerlof(userId) {
     .sort((a, b) => (b.start || '').split('-').reverse().join('').localeCompare((a.start || '').split('-').reverse().join('')));
 }
 
-// Fase 2: alle contracten per user-id (gesorteerd op startdatum), met typenaam. 10 min cache.
-let _ccache = { t: 0, v: null };
+// Fase 2: alle contracten per user-id (gesorteerd op startdatum), met typenaam. Zelfde bron als getMedewerkers.
+let _ccache = { bron: null, v: null };
 async function getContractenPerUser(forceer) {
-  if (!forceer && _ccache.v && _ccache.t > Date.now()) return _ccache.v;
-  const [cons, ct] = await Promise.all([sbGet('contracts').catch(() => []), sbGet('contract_types').catch(() => [])]);
-  const typeNamen = {};
-  for (const rec of ct || []) { const x = (rec && rec.ContractType) || rec || {}; if (x.id) typeNamen[String(x.id)] = String(x.name || '').trim(); }
+  const b = await bronnen(forceer);
+  if (_ccache.bron === b && _ccache.v) return _ccache.v;
+  const cons = b.contracts || [], typeNamen = typeNamenVan(b.contract_types);
   const per = {};
   for (const rec of cons || []) {
     const c = (rec && rec.Contract) || rec || {}; const uid = String(c.user_id || ''); if (!uid) continue;
@@ -208,7 +239,7 @@ async function getContractenPerUser(forceer) {
     (per[uid] = per[uid] || []).push({ start: sd, eind: ed && ed !== '0000-00-00' ? ed : '', type: String((c.ContractType && c.ContractType.name) || typeNamen[String(c.contract_type_id || '')] || c.contract_type || '').trim(), functie: String(c['function'] || '').trim(), urenPerWeek: c.contract_hours != null ? Number(c.contract_hours) : (c.hours != null ? Number(c.hours) : null) });
   }
   for (const k of Object.keys(per)) per[k].sort((a, b) => a.start < b.start ? -1 : 1);
-  _ccache = { t: Date.now() + 600000, v: per };
+  _ccache = { bron: b, v: per };
   return per;
 }
 
@@ -242,4 +273,4 @@ async function getBestanden(uid) {
   const rij = await sbGet('users/' + encodeURIComponent(uid) + '/files') || [];
   return rij.map(f => { const a = (f && f.Attachment) || f || {}; return { titel: String(a.title || a.name || a.filename || ''), type: String(a.content_type || ''), gemaakt: String(a.created || '') }; });
 }
-module.exports = { laatsteDag, getBestanden, getMedewerkers, getVerlof, verwerk, sbGet, getContractenPerUser, getVertrokken, isoVandaag };
+module.exports = { verversKopie, getGebruikers, laatsteDag, getBestanden, getMedewerkers, getVerlof, verwerk, sbGet, getContractenPerUser, getVertrokken, isoVandaag };

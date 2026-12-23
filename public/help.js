@@ -128,7 +128,8 @@ window.HR_HELP = {
       + '<ul><li>Uitstroom: verloop, vertrek binnen 90 dagen, eNPS exit, aanzegging op tijd.</li><li>Instroom: uitval ≤ 90 dagen, check-in, onboarding op tijd.</li><li>In dienst: verzuim, meldingsfrequentie, frequent verzuim, verzuimgesprek ≤ 30 d.</li><li>Training: welkomstcollectie en certificaten (Academy).</li><li>Dossiers: loonheffing ≤ 7 d, getekend na.</li></ul>'
       + '<p>Klik een winkel aan voor details en een <b>PDF voor het overleg</b>. Onder <b>Cijfers</b> vind je ook de <b>Verloopanalyse</b>, <b>Vroeg vertrek</b>, <b>Kosten van verloop</b> en het <b>maandrapport</b>.</p>' },
     { id: 'privacy', titel: 'Privacy (AVG)', html:
-      '<ul><li>Leg alleen vast wat nodig is; nooit medische informatie, ook niet in notities of gesprekken.</li>'
+      '<ul><li>Het dashboard bewaart een <b>kopie van medewerkers en contracten uit Shiftbase</b> (elke 15 minuten ververst) in de eigen database. Loon, BSN, IBAN en telefoonnummer staan daar niet in; van wie uit dienst is ook geen adres of geboortedatum.</li>'
+      + '<li>Leg alleen vast wat nodig is; nooit medische informatie, ook niet in notities of gesprekken.</li>'
       + '<li>Alles wat je doet wordt gelogd (Beheer → Toegang &amp; log en het actielog per dossier).</li>'
       + '<li><b>Beheer → Bewaartermijnen</b>: oud-medewerkers voorbij de wettelijke termijn (dossier 2 jaar, loonheffing/kopie ID 5 jaar) kan een beheerder opschonen.</li>'
       + '<li>De winkelmail bevat persoonsgegevens: store managers mogen hem niet doorsturen.</li></ul>' },

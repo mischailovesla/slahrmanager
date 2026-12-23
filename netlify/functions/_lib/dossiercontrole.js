@@ -67,7 +67,7 @@ function controleer(rijen, med, actief, vandaag) {
 let _users = { t: 0, v: null };
 async function alleGebruikers() {
   if (_users.v && _users.t > Date.now()) return _users.v;
-  const lijst = await require('./shiftbase').sbGet('users');
+  const lijst = await require('./shiftbase').getGebruikers();
   const v = (lijst || []).map(rec => { const u = (rec && rec.User) || rec || {}; let e = String(u.enddate || '').trim(); if (e === '0000-00-00') e = '';
     return { id: String(u.id || ''), naam: ((u.first_name || '') + ' ' + (u.prefix ? u.prefix + ' ' : '') + (u.last_name || '')).replace(/\s+/g, ' ').trim(), email: String(u.email || '').trim().toLowerCase(), start: String(u.startdate || ''), eind: e }; });
   _users = { t: Date.now() + 600000, v };

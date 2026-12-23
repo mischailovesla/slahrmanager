@@ -130,6 +130,7 @@ exports.handler = beveiligd('verlenging', async (event, g) => {
     }
     let staart = ''; try { await bewaar(b.id, { shiftbase_contract_id: id, shiftbase_op: new Date().toISOString(), shiftbase_door: g.email, shiftbase_bezig_op: null }); } catch (e) { staart = ' Het dashboard kon dit niet vastleggen (' + e.message + ').'; }
     await logActie({ door: g.email, actie: 'aanmaken', bron: 'verlenging', veld: 'shiftbase', naam, nieuw: id, details: 'Vervolgcontract vanaf ' + N.nlDatum(b.contract_gegevens.start) + (b.contract_gegevens.eind ? ' t/m ' + N.nlDatum(b.contract_gegevens.eind) : ' (vast)') });
+    await SB.verversKopie().catch(e => console.warn('shiftbase-kopie:', e.message)); // v0.72.0: pas nadat alles is vastgelegd
     return { bericht: 'Het nieuwe contract van ' + naam + ' staat in Shiftbase.' + staart };
   }
   throw new Error('Onbekende actie.');

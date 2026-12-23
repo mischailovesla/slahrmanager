@@ -2,6 +2,12 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.72.0', datum: '23-12-2026', titel: 'Medewerkers en contracten in onze eigen database', punten: [
+    'Het dashboard bewaart een kopie van de medewerkers en contracten uit Shiftbase en ververst die elke 15 minuten. Overzicht, dossier en medewerkerslijst openen daardoor ook na een pauze sneller.',
+    'Reageert Shiftbase niet, dan werken die schermen door met de laatste kopie.',
+    'Iets aangepast in Shiftbase en zie je het nog niet? Klik op <b>↻</b> bij Medewerkers. De contracttaken en alle automatische controles kijken altijd rechtstreeks in Shiftbase.',
+    'Loon, BSN, IBAN en telefoonnummers staan niet in de kopie.'
+  ] },
   { nummer: '0.71.2', datum: '23-12-2026', titel: 'Eerste takenlijst wacht niet meer', punten: [
     'De snelle eerste takenlijst op het Overzicht stond soms te wachten op de volledige lijst. Die twee worden nu echt tegelijk opgehaald.'
   ] },
