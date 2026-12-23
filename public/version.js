@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.68.4', datum: '23-12-2026', titel: 'Loonsverhoging bij een vast contract is geen verlenging', punten: [
+    'Door de loonsverhoging per 1 januari splitst Shiftbase ook <b>vaste</b> contracten in twee delen. Het dashboard zag dat als een verlenging en meldde onterecht <b>handtekening nog niet gezien</b>. Die meldingen zijn weg en de contracten tellen weer als onbepaalde tijd.',
+    'Is er wel een verlengbesluit vastgelegd, dan blijft het dashboard de handtekening bewaken.'
+  ] },
   { nummer: '0.68.3', datum: '22-12-2026', titel: 'Nieuwe medewerker: warmere mails', punten: [
     'De <b>welkomstmail</b> en de <b>mail na het tekenen</b> van het contract zijn enthousiaster en persoonlijker, met een naam eronder in plaats van "SLA HR Team".',
     'Die naam pas je zelf aan via <b>Mails namens</b> rechtsboven in de tab <b>Nieuwe medewerker</b>, bijvoorbeeld bij vakantie of als iemand anders de HR-taken overneemt.',

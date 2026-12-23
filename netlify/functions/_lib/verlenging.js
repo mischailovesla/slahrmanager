@@ -60,7 +60,9 @@ function overzicht(med, perUser, besluiten, ontslag, vandaag, correcties, adviez
   const uit = [];
   for (const m of med || []) {
     const cons = perUser[String(m.id)] || []; if (!cons.length) continue;
-    const k = KT.bepaalKeten(cons, vandaag, correcties[String(m.id)], m.verjaardag);
+    let k = KT.bepaalKeten(cons, vandaag, correcties[String(m.id)], m.verjaardag);
+    // v0.68.4: open contract vanaf 01-01/01-07 mét verlengbesluit op de dag ervoor = echte verlenging naar vast, dus handtekening bewaken
+    if (k && k.huidig.vastKnip && vind(besluiten, m.id, k.huidig.vastKnip)) k = KT.bepaalKeten(cons, vandaag, correcties[String(m.id)], m.verjaardag, true);
     if (!k || k.onbepaald || !k.huidig.eind) continue;
     const eind = dag(k.huidig.eind), totEinde = dagen(vandaag, eind);
     if (totEinde < 0 || totEinde > VENSTER) continue;

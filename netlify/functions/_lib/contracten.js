@@ -45,12 +45,18 @@ function maakLoondatum(verjaardag) {
     const vj = new Date(d.getFullYear(), +vm[1] - 1, +vm[2]); return Math.abs(dagen(vj, d)) <= 3;
   };
 }
-function overeenkomsten(contracten, verjaardag) {
+function overeenkomsten(contracten, verjaardag, zonderVastKnip) {
   const loondatum = maakLoondatum(verjaardag);
   const lijst = (contracten || []).filter(c => dag(c.start)).slice().sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
   const uit = [];
   lijst.forEach((c, i) => {
     const g = uit[uit.length - 1];
+    // v0.68.4: loonknip in een VAST contract. Shiftbase geeft het oude deel een einddatum (31-12) en laat het nieuwe open; dat is geen verlenging.
+    // Alleen op een loondatum (01-01, 01-07, verjaardag) en aansluitend. vastKnip = einddatum van het oude deel: is daarvoor een verlengbesluit
+    // vastgelegd, dan was het tóch een verlenging naar vast (zie verlenging.overzicht, dat dan opnieuw rekent met zonderVastKnip).
+    if (!zonderVastKnip && g && g.eind && !c.eind && !isOnbepaald(g) && loondatum(c.start) && Math.abs(dagen(tot(g.eind), dag(c.start))) <= 1) {
+      g.vastKnip = g.eind; g.delen.push(c); g.eind = ''; g.type = c.type || g.type; g.functie = c.functie || g.functie; return;
+    }
     if (g && !isOnbepaald(g) && !isOnbepaald(c) && g.eind) {
       const gat = dagen(tot(g.eind), dag(c.start));
       let knip = false;
@@ -92,9 +98,9 @@ function overeenkomsten(contracten, verjaardag) {
 // Keten bepalen voor één medewerker. contracten = Shiftbase-records [{start, eind, type}].
 // correctie (optioneel) = { aantal, huidigStart } door HR vastgelegd: geldt zolang de huidige overeenkomst dezelfde start heeft.
 // Geeft { keten, aantal, maanden, vol, reden, huidig, volgende, overeenkomsten, gecorrigeerd }
-function bepaalKeten(contracten, vandaag, correctie, verjaardag) {
+function bepaalKeten(contracten, vandaag, correctie, verjaardag, zonderVastKnip) {
   vandaag = vandaag || new Date();
-  const lijst = overeenkomsten(contracten, verjaardag);
+  const lijst = overeenkomsten(contracten, verjaardag, zonderVastKnip);
   if (!lijst.length) return null;
   const huidig = lijst.filter(c => dag(c.start) <= vandaag && (!c.eind || dag(c.eind) >= vandaag)).pop() || lijst.filter(c => dag(c.start) <= vandaag).pop() || lijst[0];
   const idx = lijst.indexOf(huidig), volgende = lijst[idx + 1] || null;
