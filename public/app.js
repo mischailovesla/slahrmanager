@@ -2281,7 +2281,9 @@
 
   // ---------- Contractverlenging (fase 4c) ----------
   var vlData = null, vlFilt = 'open', vlItem = null, vlTaakRij = null;
-  var VL_STATUS = { 'besluit-nodig': ['br', 'Besluit nodig'], 'wacht-shiftbase': ['bo', 'Wacht op Shiftbase'], 'wacht-aanzegging': ['br', 'Aanzegging versturen'], 'wacht-bevestiging': ['bo', 'Ontslagbevestiging versturen'], 'type-klopt-niet': ['br', 'Vast ≠ Shiftbase'], 'tegenstrijdig': ['br', 'Tegenstrijdig'], 'van-rechtswege-vast': ['br', 'Van rechtswege vast'], 'wacht-handtekening': ['bo', 'Wacht op handtekening'], 'afgerond': ['bg', 'Afgerond'] };
+  var VL_STATUS = { 'besluit-nodig': ['br', 'Besluit nodig'], 'wacht-shiftbase': ['bo', 'Contract versturen'], 'wacht-tekenen': ['bo', 'Wacht op handtekening'], 'zet-shiftbase': ['bo', 'Zet in Shiftbase'], 'wacht-aanzegging': ['br', 'Aanzegging versturen'], 'wacht-bevestiging': ['bo', 'Ontslagbevestiging versturen'], 'type-klopt-niet': ['br', 'Vast ≠ Shiftbase'], 'tegenstrijdig': ['br', 'Tegenstrijdig'], 'van-rechtswege-vast': ['br', 'Van rechtswege vast'], 'wacht-handtekening': ['bo', 'Wacht op handtekening'], 'afgerond': ['bg', 'Afgerond'] };
+  var VC_KNOP = { 'wacht-shiftbase': 'Contract maken', 'wacht-tekenen': 'Contract', 'zet-shiftbase': 'Zet in Shiftbase' }; // v0.69.0
+  function vcVernieuw() { vlData = null; if (g('tab-verlenging').classList.contains('active')) laadVerlenging(); if (tkData) laadTaken(true); }
   window.vlFilter = function (f) { vlFilt = f; g('vl-f-open').className = 'btn bsm ' + (f === 'open' ? 'bp' : 'bd'); g('vl-f-alle').className = 'btn bsm ' + (f === 'alle' ? 'bp' : 'bd'); renderVerlenging(); };
   window.laadVerlenging = async function () {
     g('vl-body').innerHTML = '<tr><td colspan="10" class="leeg grijs">Contracten ophalen uit Shiftbase…</td></tr>';
@@ -2301,13 +2303,14 @@
       return '<tr><td><strong>' + esc(x.naam) + '</strong></td><td>' + esc(x.winkel) + '</td><td>' + esc(x.start) + '<div class="lay-sub">' + esc(x.type || '') + ' · ' + duurTekst(x.duurMnd) + '</div></td><td>' + esc(x.einddatum) + '<div class="lay-sub">over ' + x.dagenTotEinde + ' d</div></td><td>' + dl + '</td><td>' + kt + '</td>'
         + '<td>' + (b ? esc(b.label) + (b.nieuweEind ? '<div class="lay-sub">t/m ' + esc(b.nieuweEind.split('-').reverse().join('-')) + '</div>' : '') : '<span class="no-doc">-</span>') + '</td><td>' + (b && b.advies ? esc(b.adviesLabel) + (b.adviesOpmerking ? '<div class="lay-sub">' + esc(b.adviesOpmerking) + '</div>' : '') : '<span class="no-doc">-</span>') + '</td>'
         + '<td><span class="badge ' + st[0] + '" title="' + esc(x.titel + (x.uitleg ? ' — ' + x.uitleg : '')) + '">' + esc(st[1]) + '</span>' + (x.vervolg ? '<div class="lay-sub">Shiftbase: ' + (x.vervolg.vast ? 'vast' : 't/m ' + esc(x.vervolg.eind)) + (x.handtekening && x.handtekening.getekend ? ' · getekend ' + esc(x.handtekening.pdf.datum) : x.handtekening && x.handtekening.onbekend ? ' · handtekening onbekend' : '') + '</div>' : x.brief ? '<div class="lay-sub">' + (x.brief.type === 'aanzegging' ? 'aanzegging' : 'bevestiging') + ' ' + esc(x.brief.verzonden) + '</div>' : '') + '</td>'
-        + '<td><div class="vb-knoppen"><button class="btn ' + (x.status === 'besluit-nodig' ? 'bp' : 'bd') + ' bsm" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">' + (b ? 'Besluit wijzigen' : 'Besluit') + '</button>' + (x.status === 'wacht-aanzegging' ? '<button class="btn bp bsm" data-vl-brief="aanzegging" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">Aanzegging</button>' : x.status === 'wacht-bevestiging' ? '<button class="btn bp bsm" data-vl-brief="ontslag" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">Ontslagbevestiging</button>' : '') + dosBtn(x.naam, x.email) + '</div></td></tr>';
+        + '<td><div class="vb-knoppen"><button class="btn ' + (x.status === 'besluit-nodig' ? 'bp' : 'bd') + ' bsm" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">' + (b ? 'Besluit wijzigen' : 'Besluit') + '</button>' + (VC_KNOP[x.status] ? '<button class="btn bp bsm" data-vl-brief="contract" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">' + VC_KNOP[x.status] + '</button>' : '') + (x.status === 'wacht-aanzegging' ? '<button class="btn bp bsm" data-vl-brief="aanzegging" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">Aanzegging</button>' : x.status === 'wacht-bevestiging' ? '<button class="btn bp bsm" data-vl-brief="ontslag" data-vl-mid="' + esc(x.mid) + '" data-vl-eind="' + esc(x.eindIso) + '">Ontslagbevestiging</button>' : '') + dosBtn(x.naam, x.email) + '</div></td></tr>';
     }).join('') || '<tr><td colspan="10" class="leeg grijs">' + (vlFilt === 'open' ? 'Niets open — alle aflopende contracten zijn geregeld.' : 'Geen tijdelijke contracten die binnen 60 dagen aflopen.') + '</td></tr>';
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-vl-mid]'); if (!b || !vlData) return;
     var x = vlData.lijst.find(function (y) { return y.mid === b.getAttribute('data-vl-mid') && y.eindIso === b.getAttribute('data-vl-eind'); }); if (!x) return;
     var brief = b.getAttribute('data-vl-brief');
+    if (brief === 'contract') { openVerlengContract(x, vcVernieuw); return; }
     if (brief) { swT('ontslag', 'Ontslag & aanzegging'); openOntslagMail(brief === 'aanzegging' ? { naam: x.naam, email: x.email, einddatum: x.einddatum, type: 'aanzegging' } : { naam: x.naam, email: x.email, einddatum: x.einddatum, type: 'ontslag', zelfOpgezegd: true }); return; }
     openVerlenging(x, null);
   });
@@ -2330,13 +2333,20 @@
     vlToon(); g('vl-modal').classList.add('open');
   };
   function vlKeuze() { var r = document.querySelector('input[name="vl-besluit"]:checked'); return r ? r.value : ''; }
-  function vlToon() { g('vl-fg-eind').style.display = vlKeuze() === 'verlengen-tijdelijk' ? '' : 'none'; }
+  function vlToon() { g('vl-fg-eind').style.display = vlKeuze() === 'verlengen-tijdelijk' ? '' : 'none'; vlGrens(); }
+  // v0.69.0: 36 maanden van de ketenregeling direct bij de datum
+  function vlGrens() {
+    var k = (vlItem && vlItem.keten) || {}, ne = g('vl-nieuwe-eind').value, e = g('vl-grens'), over = k.grens && ne > k.grens, nl = function (s) { return s.split('-').reverse().join('-'); };
+    e.style.display = k.grens && !k.vol ? '' : 'none'; e.className = 'alert ' + (over ? 'rood' : 'grijs');
+    e.innerHTML = !k.grens ? '' : over ? '<strong>Te lang:</strong> dit komt boven de 36 maanden. Tijdelijk kan tot en met ' + nl(k.grens) + '. Daarna is het van rechtswege een vast contract.' : 'Tijdelijk kan tot en met <strong>' + nl(k.grens) + '</strong> (36 maanden vanaf ' + nl(k.start) + ').';
+  }
+  g('vl-nieuwe-eind').addEventListener('input', vlGrens);
   document.addEventListener('change', function (e) { if (e.target && e.target.name === 'vl-besluit') vlToon(); });
   window.vlPlus = function (mnd) {
     var e = String(g('vl-eind').value || '').split('-'); if (e.length !== 3) return;
     var s = new Date(+e[0], +e[1] - 1, +e[2] + 1), mx = new Date(s.getFullYear(), s.getMonth() + mnd + 1, 0).getDate(); // v0.67.14: nieuw contract start de dag ná de laatste contractdag
     var d = new Date(s.getFullYear(), s.getMonth() + mnd, Math.min(s.getDate(), mx) - 1);
-    g('vl-nieuwe-eind').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    g('vl-nieuwe-eind').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); vlGrens();
   };
   window.closeVerlenging = function () { g('vl-modal').classList.remove('open'); };
   g('vl-modal').addEventListener('click', function (e) { if (e.target === this) closeVerlenging(); });
@@ -2344,6 +2354,7 @@
     closeVerlenging(); vlData = null;
     if (g('tab-verlenging').classList.contains('active')) laadVerlenging();
     if (vlTaakRij && tkData) laadTaken(true);
+    if (/^verlengen/.test(besluit)) { openVerlengContract(vlItem, vcVernieuw); return; } // v0.69.0: meteen door naar het contract
     if (besluit === 'niet-verlengen' && confirm('Aanzegging nu opstellen?')) { swT('ontslag', 'Ontslag & aanzegging'); openOntslagMail({ naam: vlItem.naam, email: vlItem.email, einddatum: vlItem.einddatum, type: 'aanzegging' }); }
     if (besluit === 'zelf-opgezegd' && confirm('Ontslagbevestiging nu opstellen?')) { swT('ontslag', 'Ontslag & aanzegging'); openOntslagMail({ naam: vlItem.naam, email: vlItem.email, einddatum: vlItem.einddatum, type: 'ontslag', zelfOpgezegd: true }); }
   }
@@ -4028,6 +4039,7 @@
     if (soort === 'loonmail') { swT('loonheffing', 'Loonheffingsverklaring'); openLoonMail(persoon); }
     else if (soort === 'ontslagmail') { swT('ontslag', 'Ontslag & aanzegging'); openOntslagMail(persoon); }
     else if (soort === 'verlenging') openVerlenging(persoon, b.closest('.tk'));
+    else if (soort === 'verlengcontract') openVerlengContract(persoon, vcVernieuw);
     else if (soort === 'korting') { swT('loonheffingskorting', 'Loonheffingskorting'); openKrtModal(persoon); }
     else if (soort === 'sommatie') { swT('sommatie', 'Sommaties'); openSomModal(persoon); }
     else if (soort === 'beschikbaarheid') { swT('beschikbaarheid', 'Beschikbaarheid'); openBkModal(persoon); }

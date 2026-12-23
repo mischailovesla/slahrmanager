@@ -107,6 +107,7 @@ function lees(p) {
     soort, start, maanden, eind, proeftijd: parseInt(p.proeftijd, 10) || 0, opzegWn: parseInt(p.opzegWn, 10) || 1,
     fasering, fasen,
     basis: ['sm', 'junior', 'slamaker'].includes(p.basis) ? p.basis : 'sm',   // v0.41.0: welke Shiftbase-master de basis is
+    verlenging: !!p.verlenging,   // v0.69.0: verlenging van een bestaand contract (teksten uit de verlengingssjablonen van Shiftbase)
     werkgeverTekent: !!p.werkgeverTekent, tekenDatum: String(p._tekenDatum || '').trim(), tekenNaam: String(p._tekenNaam || '').trim(),   // v0.41.0: digitale handtekening werkgever
     ns: p.ns && p.ns.aan ? { klasse: String(p.ns.klasse) === '1' ? 'eerste' : 'tweede', prive: !!p.ns.prive, ingang: parseDatum(p.ns.ingang) || start } : null,
     extra: String(p.extra || '').replace(/\r/g, '').trim()
@@ -140,6 +141,7 @@ function controleer(c) {
     if (a.vorm === b.vorm && a.uren === b.uren && a.loon === b.loon && euro(a.bedrag) === euro(b.bedrag)) let_op.push('Fase 1 en fase 2 zijn gelijk: dan is fasering niet nodig.');
   }
   // Proeftijd (art. 7:652 BW; de CAO kan afwijken)
+  if (c.verlenging && c.proeftijd) fouten.push('Bij een verlenging hoort geen nieuwe proeftijd.');
   if (c.proeftijd) {
     const duur = c.soort === 'bepaald' && c.start && c.eind ? (c.eind - c.start) / 864e5 : Infinity;
     if (c.soort === 'bepaald' && duur < 183) fouten.push('Bij een contract van 6 maanden of korter mag geen proeftijd worden afgesproken (art. 7:652 lid 4 BW).');
@@ -149,7 +151,7 @@ function controleer(c) {
     else if (c.proeftijd > 2) fouten.push('De proeftijd is maximaal 2 maanden.');
   }
   if (c.opzegWn > 1 && c.soort === 'bepaald') let_op.push('Opzegtermijn werknemer ' + c.opzegWn + ' maanden: voor werkgever geldt dan het dubbele (' + c.opzegWn * 2 + ' maanden).');
-  if (c.basis === 'slamaker' && c.fasen.some(f => f.vorm !== 'oproep')) let_op.push('Basis Sla maker, maar (een fase met) vaste uren: de Sla maker-tekst gaat uit van een nulurencontract. Controleer of je niet de Store Manager-basis bedoelt.');
+  if (c.basis === 'slamaker' && !c.verlenging && c.fasen.some(f => f.vorm !== 'oproep')) let_op.push('Basis Sla maker, maar (een fase met) vaste uren: de Sla maker-tekst gaat uit van een nulurencontract. Controleer of je niet de Store Manager-basis bedoelt.');
   if (c.basis !== 'slamaker' && !c.fasering && c.fasen[0].vorm === 'oproep') let_op.push('Nulurencontract op de Store Manager-basis. Voor een Sla maker kies je beter de basis "Sla maker" (met oproepregels en all-in vakantie).');
   if (c.bsn && c.bsn.length !== 9) let_op.push('Het BSN heeft geen 9 cijfers.');
   if (c.ns && c.ns.prive) let_op.push('NS Business Card met privégebruik: het privévoordeel is loon. Stem met de salarisadministratie af dat het via de werkkostenregeling (eindheffing) loopt.');
@@ -173,11 +175,15 @@ function bouw(p) {
     : 'De arbeidsovereenkomst is aangegaan voor onbepaalde tijd.';
   if (c.fasering) t += '\n\nDe arbeidsovereenkomst kent twee fasen, elk met eigen afspraken over de arbeidsduur en het loon (zie artikel {{ART:werktijden}} en artikel {{ART:salaris}}). Het gaat om één doorlopende arbeidsovereenkomst: de overgang naar fase 2 op ' + nl(f2.van) + ' vindt automatisch plaats, zonder dat daarvoor een nieuwe overeenkomst nodig is.';
   if (c.proeftijd) t += '\n\nEen proeftijd van ' + c.proeftijd + ' maand(en) is van toepassing. Gedurende de proeftijd kan zowel werkgever als werknemer de arbeidsovereenkomst op elk gewenst moment opzeggen.';
-  A('aard', 'Aard dienstverband.', t);
+  if (c.verlenging) t = c.soort === 'bepaald'
+    ? 'De verlengde arbeidsovereenkomst gaat in op ' + startNL + ' en is aangegaan voor bepaalde tijd.\n\nDe arbeidsovereenkomst eindigt van rechtswege op ' + nl(c.eind) + '.' + (c.maanden ? '\n\nDe totale duur van de verlengde arbeidsovereenkomst bedraagt ' + c.maanden + ' maanden.' : '')
+    : 'Met ingang van ' + startNL + ' wordt de arbeidsovereenkomst tussen partijen voortgezet voor onbepaalde tijd. Deze arbeidsovereenkomst sluit aan op de voorafgaande arbeidsovereenkomst(en) voor bepaalde tijd tussen werkgever en werknemer.';
+  A('aard', c.verlenging && c.soort === 'bepaald' ? 'Verlenging en duur.' : 'Aard dienstverband.', t);
 
   // (Tussentijdse) opzegging
   const wg = c.opzegWn > 1 ? ' Voor werkgever geldt, overeenkomstig artikel 7:672 lid 6 BW, een opzegtermijn van ten minste het dubbele van de voor werknemer geldende termijn, zijnde ' + maandTekst(c.opzegWn * 2) + '.' : ' Voor werkgever geldt de wettelijke opzegtermijn (artikel 7:672 BW).';
-  if (c.soort === 'bepaald') A('opzegging', 'Tussentijdse opzegging.', 'Deze arbeidsovereenkomst kan, ook ingeval die verlengd is, wederzijds tussentijds worden opgezegd. Deze tussentijdse opzegging dient schriftelijk te geschieden tegen het einde van een kalendermaand. Voor werknemer geldt een opzegtermijn van ' + maandTekst(c.opzegWn) + '.' + wg);
+  if (c.verlenging) A('opzegging', c.soort === 'bepaald' ? 'Tussentijdse opzegging.' : 'Opzegging.', (c.soort === 'bepaald' ? 'Deze arbeidsovereenkomst kan, ook ingeval die verlengd is, wederzijds tussentijds worden opgezegd; deze tussentijdse opzegging' : 'Deze arbeidsovereenkomst kan door zowel werkgever als werknemer worden opgezegd; deze opzegging') + ' dient schriftelijk te geschieden met inachtneming van de wettelijke opzegtermijn overeenkomstig artikel 7:672 BW.');
+  else if (c.soort === 'bepaald') A('opzegging', 'Tussentijdse opzegging.', 'Deze arbeidsovereenkomst kan, ook ingeval die verlengd is, wederzijds tussentijds worden opgezegd. Deze tussentijdse opzegging dient schriftelijk te geschieden tegen het einde van een kalendermaand. Voor werknemer geldt een opzegtermijn van ' + maandTekst(c.opzegWn) + '.' + wg);
   else A('opzegging', 'Opzegging.', 'Opzegging van deze arbeidsovereenkomst dient schriftelijk te geschieden tegen het einde van een kalendermaand. Voor werknemer geldt een opzegtermijn van ' + maandTekst(c.opzegWn) + '.' + wg);
 
   // Aanzegging bij voorbaat (alleen bepaalde tijd)
@@ -194,6 +200,7 @@ function bouw(p) {
   const ft = fulltimeVan(c.bv);
   const alg = 'Een fulltime werkweek bij werkgever bedraagt ' + ft + ' uur per week. De werkzaamheden worden in beginsel verricht tussen 09.00 en 22.00 uur.\n\nWerknemer verklaart zich bereid om, indien werkgever daarom verzoekt, buiten de gebruikelijke werktijden werkzaamheden te verrichten.\n\nWerknemer verklaart zich bereid overwerk te verrichten indien bedrijfsomstandigheden die naar het oordeel van de werkgever vereisen.\n\nOnder overwerk wordt verstaan arbeid gedurende uren die gemaakt worden nadat de contractuele overeengekomen uren overschreden worden en die in opdracht of met toestemming van werkgever is verricht. ' + (isHolding(c.bv) ? 'Overwerk wordt in overleg met werkgever gecompenseerd in vrije tijd (tijd voor tijd), tenzij schriftelijk anders is afgesproken.' : 'Vergoeding van overwerk vindt plaats overeenkomstig de van toepassing zijnde CAO.');
   if (sm) A('werktijden', 'Werktijden.', 'Werknemer houdt zich beschikbaar om van 09.00 tot 22.00 werkzaam te kunnen zijn voor werkgever. Werkgever zal werknemer tenminste 4 dagen voor het begin van de werkzaamheden oproepen. Werknemer is verplicht aan een oproep door werkgever gehoor te geven.');
+  else if (c.verlenging && c.basis === 'slamaker') A('werktijden', 'Werktijden.', 'De overeengekomen arbeidsduur bedraagt gemiddeld ' + String(f1.uren).replace('.', ',') + ' uur per week. Werknemer werkt volgens een rooster dat werkgever tijdig bekendmaakt, op werktijden tussen 09.00 en 22.00 uur, met inachtneming van de CAO Horeca en de Arbeidstijdenwet. Werkt werknemer op verzoek van werkgever meer uren dan de overeengekomen arbeidsduur, dan worden deze meeruren uitbetaald tegen het uurloon zoals vermeld in artikel {{ART:salaris}}.');
   else A('werktijden', 'Werktijden.', c.fasering ? faseKop(0) + urenZin(f1) + '\n\n' + faseKop(1) + urenZin(f2) + '\n\n' + alg : cap(urenZin(f1)) + ' ' + alg);
 
   // Salaris
@@ -206,7 +213,7 @@ function bouw(p) {
     ? 'in fase 1 ' + betaalMoment(f1) + ' en in fase 2 ' + betaalMoment(f2)
     : betaalMoment(f1);
   const uit = 'De uitbetaling van het loon vindt plaats ' + moment + ' onder verstrekking van een loonstrook. Werknemer geeft hierbij aan werkgever toestemming de opgaven zoals bedoeld in artikel 7.626 BW (loonstrook) en 7.655 BW elektronisch te verstrekken op het opgegeven privé e-mailadres.';
-  const lid5 = sm && f1.loon === 'uur' ? ' Gedurende de eerste zes maanden heeft werknemer ingevolge artikel 7:628 lid 5 BW alleen recht op loon wanneer hij daadwerkelijk heeft gewerkt.' : '';
+  const lid5 = sm && !c.verlenging && f1.loon === 'uur' ? ' Gedurende de eerste zes maanden heeft werknemer ingevolge artikel 7:628 lid 5 BW alleen recht op loon wanneer hij daadwerkelijk heeft gewerkt.' : '';
   A('salaris', 'Salaris.', c.fasering ? faseKop(0) + loonZin(f1) + '\n\n' + faseKop(1) + loonZin(f2) + '\n\n' + uit : cap(loonZin(f1)) + lid5 + '\n\n' + uit);
 
   // Vakantie
@@ -238,11 +245,11 @@ function bouw(p) {
   const vulRef = s => s.replace(/\{\{ART:(\w+)\}\}/g, (m, k) => String(nr[k] || '?'));
   const regel = (label, waarde) => waarde ? '**' + label + ':** ' + waarde : '';
   const bvDelen = c.bvAdres.split(/,\s*/);
-  let tekst = '**ARBEIDSOVEREENKOMST' + (c.functie ? ' ' + c.functie.toUpperCase() : '') + '**\n\nDe ondergetekenden:\n\n'
+  let tekst = '**' + (c.verlenging ? 'VERLENGING ' : '') + 'ARBEIDSOVEREENKOMST' + (c.functie ? ' ' + c.functie.toUpperCase() : '') + '**\n\nDe ondergetekenden:\n\n'
     + [regel('Bedrijfsnaam', c.bv), regel('Adres', bvDelen[0] || ''), regel('Postcode en plaats', bvDelen.slice(1).join(', '))].filter(Boolean).join('\n')
     + '\n\nhierbij vertegenwoordigd door ' + c.vertegenwoordiger + ',\nhierna te noemen: **"werkgever"**\n\nen\n\n'
     + [regel('Naam', c.naam), regel('Adres', c.adres), regel('Postcode en woonplaats', c.postcodePlaats), regel('Geboortedatum', c.geboortedatum), regel('Geboorteplaats', c.geboorteplaats), regel('BSN', c.bsn), regel('IBAN', c.iban)].filter(Boolean).join('\n')
-    + '\n\nhierna te noemen: **"werknemer"**\n\nverklaren met elkaar een arbeidsovereenkomst aan te willen gaan, welke zij als volgt schriftelijk vastleggen:\n\n**ARBEIDSVOORWAARDEN**\n\n';
+    + '\n\nhierna te noemen: **"werknemer"**\n\n' + (c.verlenging ? 'verklaren de tussen hen bestaande arbeidsovereenkomst te willen voortzetten, welke zij als volgt schriftelijk vastleggen:' : 'verklaren met elkaar een arbeidsovereenkomst aan te willen gaan, welke zij als volgt schriftelijk vastleggen:') + '\n\n**ARBEIDSVOORWAARDEN**\n\n';
   tekst += arts.map(a => '**Artikel ' + nr[a.sleutel] + ' ' + a.titel + '**\n\n' + vulRef(a.tekst)).join('\n\n');
   // Ondertekening: werkgever op een lijn van underscores, werknemer op puntjes — P.maakOpgemaakteBrief zet de digitale
   // handtekening van de medewerker op de eerste puntjesregel ná een regel met "de werknemer".
@@ -252,13 +259,14 @@ function bouw(p) {
 
   const vormTekst = f => (f.vorm === 'oproep' ? '0 uren' : String(f.uren).replace('.', ',') + ' u/wk') + ', ' + (f.loon === 'maand' && f.uren > 0 && f.uren < ft ? euro(naarRato(f.bedrag, f.uren, ft)) + '/mnd (fulltime ' + euro(f.bedrag) + ')' : euro(f.bedrag) + (f.loon === 'uur' ? '/uur' : '/mnd'));
   const samenvatting = [
+    c.verlenging ? 'Verlenging' : '',
     { sm: 'Basis Store Manager', junior: 'Basis Junior Store Manager', slamaker: 'Basis Sla maker' }[c.basis],
     c.soort === 'bepaald' ? 'Bepaalde tijd ' + startNL + ' t/m ' + nl(c.eind) : 'Onbepaalde tijd vanaf ' + startNL,
     c.fasering ? 'Fase 1 t/m ' + nl(f1.tot) + ': ' + vormTekst(f1) + ' · Fase 2 vanaf ' + nl(f2.van) + ': ' + vormTekst(f2) : vormTekst(f1),
     c.ns ? 'NS Business Card (' + c.ns.klasse + ' klas' + (c.ns.prive ? ', ook privé' : '') + ')' : '',
     c.extra ? 'aanvullende afspraken' : ''
   ].filter(Boolean).join(' · ');
-  return { tekst, titel: 'Arbeidsovereenkomst ' + c.functie + ' - ' + c.naam, samenvatting, fouten: ctl.fouten, let_op: ctl.let_op, c };
+  return { tekst, titel: (c.verlenging ? 'Verlenging arbeidsovereenkomst ' : 'Arbeidsovereenkomst ') + c.functie + ' - ' + c.naam, samenvatting, fouten: ctl.fouten, let_op: ctl.let_op, c };
 }
 
 // Voor het logboek (hr_brieven): zonder BSN en IBAN
@@ -269,6 +277,7 @@ const redigeer = tekst => String(tekst || '').replace(/^\*\*BSN:\*\*.*$/m, '**BS
 // BSN en IBAN staan niet in het logboek en komen dus leeg terug (die vult HR opnieuw in).
 function terugLezen(tekst) {
   const t = String(tekst || '').replace(/\r/g, '');
+  if (/^\*\*VERLENGING ARBEIDSOVEREENKOMST/.test(t)) throw new Error('Dit is een verlenging. Een nieuwe versie maak je via Contractverlenging.');
   const iso = s => { const m = String(s || '').match(/(\d{2})-(\d{2})-(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
   const blok = (van, tot) => { const a = t.indexOf(van); if (a < 0) return ''; const b = t.indexOf(tot, a + van.length); return b < 0 ? '' : t.slice(a + van.length, b); };
   const veld = (b, label) => { const m = b.match(new RegExp('^\\*\\*' + label.replace(/[()]/g, '\\$&') + ':\\*\\* (.*)$', 'm')); return m ? m[1].trim() : ''; };

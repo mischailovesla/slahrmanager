@@ -2,6 +2,12 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.69.0', datum: '23-12-2026', titel: 'Verlengingen vanuit het dashboard', punten: [
+    'Na het besluit <b>verlengen</b> maak je het contract direct in het dashboard: tijdelijk of vast. De gegevens uit Shiftbase staan al ingevuld. Je kunt een voorbeeld bekijken, een test naar jezelf sturen en het contract versturen met een tekenlink.',
+    'Na het tekenen zet je het nieuwe contract met <b>Zet in Shiftbase</b> in Shiftbase, na een controlescherm.',
+    'Bij het besluit zie je tot wanneer tijdelijk verlengen kan: <b>36 maanden</b> vanaf het eerste contract. Een tijdelijk contract dat daarboven komt, kan niet worden verstuurd. Staat zo\'n contract al in Shiftbase, dan meldt het dashboard dat.',
+    'Klopt er iets niet, dan trek je een verstuurd contract in zolang het niet getekend is.'
+  ] },
   { nummer: '0.68.4', datum: '23-12-2026', titel: 'Loonsverhoging bij een vast contract is geen verlenging', punten: [
     'Door de loonsverhoging per 1 januari splitst Shiftbase ook <b>vaste</b> contracten in twee delen. Het dashboard zag dat als een verlenging en meldde onterecht <b>handtekening nog niet gezien</b>. Die meldingen zijn weg en de contracten tellen weer als onbepaalde tijd.',
     'Is er wel een verlengbesluit vastgelegd, dan blijft het dashboard de handtekening bewaken.'

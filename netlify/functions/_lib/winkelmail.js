@@ -67,7 +67,8 @@ function bouw(data, winkel) {
   }
   // v0.64.1: verlengd in Shiftbase, maar het getekende contract staat er nog niet (status uit verlenging.metHandtekening)
   for (const it of data.verlengingen || []) {
-    if (it.winkel !== w || it.status !== 'wacht-handtekening') continue;
+    if (it.winkel !== w || !['wacht-handtekening', 'wacht-tekenen'].includes(it.status)) continue;
+    if (it.status === 'wacht-tekenen') { b.wacht.push({ naam: it.naam, wat: 'Nieuw contract (' + (it.contract.eind ? 't/m ' + it.contract.eind.split('-').reverse().join('-') : 'vast') + ') nog niet getekend', dagen: null, tip: 'HR heeft het contract verstuurd op ' + it.contract.verstuurd + '; de tekenlink komt per mail (ook in de spam kijken). Vraag of ' + it.naam.split(' ')[0] + ' al getekend heeft. Het moet getekend zijn vóór ' + it.einddatum + '.' }); continue; }
     b.wacht.push({ naam: it.naam, wat: 'Nieuw contract (t/m ' + ((it.vervolg && (it.vervolg.vast ? 'vast' : it.vervolg.eind)) || '?') + ') nog niet getekend', dagen: null, tip: 'HR heeft het contract verstuurd; de tekenlink komt per mail (ook in de spam kijken) en is 7 dagen geldig. Vraag of ' + it.naam.split(' ')[0] + ' al getekend heeft, en geef het door aan HR als de link niet werkt of verlopen is. Het moet getekend zijn vóór ' + it.einddatum + '.' });
   }
   b.wacht.sort((a, c) => (c.dagen || 0) - (a.dagen || 0));

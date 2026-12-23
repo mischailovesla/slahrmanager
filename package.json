@@ -1,11 +1,11 @@
 {
   "name": "sla-hr-dashboard",
-  "version": "0.68.4",
+  "version": "0.69.0",
   "private": true,
   "description": "SLA HR Dashboard - Netlify versie (login, Overzicht, Dossier, vinkjes/archiveren, loonheffingsmails, vrije brieven met PDF)",
   "scripts": {
     "dev": "netlify dev",
-    "check": "for f in netlify/functions/*.js netlify/functions/_lib/*.js public/app.js public/version.js public/help.js; do node --check \"$f\" || exit 1; done && node tests/laad.js",
+    "check": "for f in netlify/functions/*.js netlify/functions/_lib/*.js public/app.js public/nieuwemedewerker.js public/verlengcontract.js public/version.js public/help.js; do node --check \"$f\" || exit 1; done && node tests/laad.js",
     "test": "node tests/run.js"
   },
   "dependencies": {

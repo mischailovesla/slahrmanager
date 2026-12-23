@@ -865,16 +865,23 @@ async function laadVerlengingen() {
   const [med, per, corr, ontslag, bes, adv] = await Promise.all([SB.getMedewerkers(true), SB.getContractenPerUser(true), require('./instellingen').lees('keten_correcties', {}), S.getOntslag(true),
     admin().from('hr_verlenging').select('*').then(r => { if (r.error) throw new Error(r.error.message); return r.data || []; }).catch(e => { console.warn('hr_verlenging:', e.message); return null; }),
     admin().from('hr_sm_advies').select('*').then(r => { if (r.error) throw new Error(r.error.message); return r.data || []; }).catch(e => { console.warn('hr_sm_advies (migratie 0021):', e.message); return []; })]);
+  // v0.69.0: status van verlengingscontracten die via het dashboard zijn verstuurd
+  const metContract = (bes || []).filter(b => b.contract_teken_id && !b.shiftbase_contract_id || b.contract_teken_id && b.contract_eind >= new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10));
+  if (metContract.length) {
+    const { data, error } = await admin().from('hr_ondertekening').select('id,status,getekend_op').in('id', metContract.map(b => b.contract_teken_id));
+    if (error) throw new Error('hr_ondertekening: ' + error.message);
+    metContract.forEach(b => { const t = (data || []).find(x => x.id === b.contract_teken_id); if (t) b._teken = { status: t.status, op: t.getekend_op ? new Date(t.getekend_op).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }) : '' }; });
+  }
   const besluiten = {}; (bes || []).forEach(b => { besluiten[VL.sleutel(b.medewerker_id, b.contract_eind)] = b; });
   const adviezen = {}; (adv || []).filter(a => (a.soort || 'verlenging') === 'verlenging').forEach(a => { adviezen[VL.sleutel(a.medewerker_id, a.contract_eind)] = a; });
   const lijst = VL.overzicht(med, per, besluiten, ontslag, vandaag0(), corr || {}, adviezen);
   // v0.64.0: verlengd in Shiftbase telt pas als afgerond als het getekende contract-PDF er staat
   const bestPerMid = {}, bestFout = {};
-  await Promise.all(lijst.filter(x => x.vervolg && x.status === 'afgerond').map(async x => {
+  await Promise.all(lijst.filter(x => x.vervolg && x.status === 'afgerond' && !(x.contract && x.contract.getekend)).map(async x => {
     try { bestPerMid[x.mid] = await SB.getBestanden(x.mid); } catch (e) { bestFout[x.mid] = e.message; }
   }));
   VL.metHandtekening(lijst, bestPerMid, bestFout);
-  return { lijst, tabelOk: bes !== null };
+  return { lijst, tabelOk: bes !== null, besluiten };
 }
 async function verlengingen(droog) {
   const rap = { naam: 'verlengingen', gevonden: [], verstuurd: [], fouten: [], droog: !!droog || !actief() };

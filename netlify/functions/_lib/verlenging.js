@@ -38,6 +38,21 @@ const sleutel = (mid, eindIso) => String(mid) + '|' + eindIso;
 const vind = (per, mid, eindIso) => per[sleutel(mid, eindIso)] || per[sleutel(mid, isoPlus(eindIso, 1))] || null;
 const eindDatums = eindIso => [eindIso, isoPlus(eindIso, 1)];
 
+// v0.69.0: laatste dag waarop een tijdelijk contract binnen de 36 maanden van de ketenregeling blijft, gerekend vanaf het eerste contract in de keten
+function ketenGrens(startIso) {
+  const s = dag(startIso); if (!s) return '';
+  const n = C.KETEN_MAX_MAANDEN || 36, x = new Date(s.getFullYear(), s.getMonth() + n, 1), l = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  return iso(new Date(x.getFullYear(), x.getMonth(), Math.min(s.getDate(), l) - 1));
+}
+// Verstuurd verlengingscontract bij een besluit (velden uit migratie 0032). Zonder bedragen: dit gaat naar de browser.
+// _teken = { status, op } uit hr_ondertekening (laadVerlengingen). Ingetrokken of vervangen telt niet meer als verstuurd.
+function contractVan(b) {
+  if (!b || !b.contract_verstuurd_op) return null;
+  const t = b._teken || {}, g = b.contract_gegevens || {};
+  if (['ingetrokken', 'vervangen'].includes(t.status) && !b.shiftbase_contract_id) return null;
+  return { verstuurd: nl(b.contract_verstuurd_op), getekend: t.status === 'getekend' ? nl(t.op) || 'ja' : '', inShiftbase: !!b.shiftbase_contract_id, start: g.start || '', eind: g.eind || '' };
+}
+
 // Is er een aanzegging/ontslagbevestiging verstuurd voor dit contract? (ná de start van het huidige contract)
 function verstuurdeBrief(ontslag, m, startIso) {
   const em = String(m.email || '').toLowerCase(), nn = normNaam(m.naam);
@@ -79,7 +94,8 @@ function overzicht(med, perUser, besluiten, ontslag, vandaag, correcties, adviez
       startIso, start: nl(startIso), eindIso: k.huidig.eind, einddatum: nl(k.huidig.eind), dagenTotEinde: totEinde,
       deadline: nl(iso(deadline)), dagenTotDeadline: dagen(vandaag, deadline), wettelijkeDeadline: nl(iso(wettelijk)), dagenTotWettelijk: dagen(vandaag, wettelijk),
       aanzegplichtig, duurMnd: Math.round(duurMnd * 10) / 10, type: k.huidig.type || '',
-      keten: { aantal: k.aantal, maanden: k.maanden, vol: k.vol, laatste: !k.vol && k.aantal >= C.KETEN_MAX_CONTRACTEN - 1, gecorrigeerd: !!k.gecorrigeerd },
+      keten: { aantal: k.aantal, maanden: k.maanden, vol: k.vol, laatste: !k.vol && k.aantal >= C.KETEN_MAX_CONTRACTEN - 1, gecorrigeerd: !!k.gecorrigeerd, start: k.startKeten || '', grens: ketenGrens(k.startKeten) },
+      contract: contractVan(b),
       besluit: b ? { besluit: b.besluit, label: BESLUITEN[b.besluit] || b.besluit, nieuweEind: b.nieuwe_eind || '', advies: b.advies_sm || '', adviesLabel: ADVIES[b.advies_sm || ''] || '', adviesOpmerking: b.advies_opmerking || '', notitie: b.notitie || '', door: b.besloten_door || '', op: b.besloten_op || '' } : null,
       vervolg: volgende ? { start: nl(volgende.start), eind: volgende.eind ? nl(volgende.eind) : '', vast: isOnbepaald(volgende), type: volgende.type || '' } : null,
       brief,
@@ -93,6 +109,7 @@ function overzicht(med, perUser, besluiten, ontslag, vandaag, correcties, adviez
       if (b && b.besluit === 'verlengen-vast' && !isOnbepaald(volgende)) { status = 'type-klopt-niet'; urgentie = 'rood'; titel = 'Besloten: vast contract — maar in Shiftbase staat een tijdelijk vervolg'; uitleg = 'Zet het vervolgcontract in Shiftbase op onbepaalde tijd.'; }
       else if (b && (b.besluit === 'niet-verlengen' || b.besluit === 'zelf-opgezegd')) { status = 'tegenstrijdig'; urgentie = 'rood'; titel = 'Besloten: niet verlengen — maar in Shiftbase staat een vervolgcontract'; uitleg = 'Controleer het besluit of verwijder het vervolgcontract in Shiftbase.'; }
       else if (!isOnbepaald(volgende) && k.vol) { status = 'van-rechtswege-vast'; urgentie = 'rood'; titel = 'Tijdelijk verlengd terwijl de keten vol is — van rechtswege vast'; uitleg = 'Het vervolgcontract geldt als onbepaalde tijd; pas het contract aan.'; }
+      else if (!isOnbepaald(volgende) && item.keten.grens && volgende.eind > item.keten.grens) { status = 'van-rechtswege-vast'; urgentie = 'rood'; titel = 'Vervolgcontract komt boven de 36 maanden — wordt dan van rechtswege vast'; uitleg = 'Het vervolgcontract loopt t/m ' + nl(volgende.eind) + ', de grens is ' + nl(item.keten.grens) + '. Maak het korter of geef een vast contract.'; }
       else { status = 'afgerond'; urgentie = 'grijs'; titel = 'Verlengd' + (isOnbepaald(volgende) ? ' (vast)' : ' t/m ' + nl(volgende.eind)); }
     } else if (brief && (brief.type === 'aanzegging' || brief.type === 'ontslag')) {
       if (b && /^verlengen/.test(b.besluit)) { status = 'tegenstrijdig'; urgentie = 'rood'; titel = 'Besloten: verlengen — maar er is een ' + (brief.type === 'aanzegging' ? 'aanzegging' : 'ontslagbevestiging') + ' verstuurd'; uitleg = 'Controleer wat de bedoeling is.'; }
@@ -106,8 +123,13 @@ function overzicht(med, perUser, besluiten, ontslag, vandaag, correcties, adviez
     } else if (/^verlengen/.test(b.besluit)) {
       status = 'wacht-shiftbase';
       urgentie = (aanzegplichtig && item.dagenTotDeadline <= 0) || dagenSindsBesluit > SHIFTBASE_WACHT || totEinde <= 14 ? 'rood' : 'oranje';
-      titel = 'Besloten: ' + BESLUITEN[b.besluit].toLowerCase() + ' — nieuw contract nog niet in Shiftbase';
-      uitleg = 'Maak het ' + (b.besluit === 'verlengen-vast' ? 'vaste ' : '') + 'contract in Shiftbase aan en laat het tekenen' + (aanzegplichtig ? ' (uiterlijk ' + item.wettelijkeDeadline + ' bij de medewerker, aanzegtermijn)' : '') + '.';
+      titel = 'Besloten: ' + BESLUITEN[b.besluit].toLowerCase() + ' — contract nog versturen';
+      uitleg = 'Maak het ' + (b.besluit === 'verlengen-vast' ? 'vaste ' : '') + 'contract en verstuur het' + (aanzegplichtig ? ' (uiterlijk ' + item.wettelijkeDeadline + ' bij de medewerker, aanzegtermijn)' : '') + '.';
+      if (item.contract) {
+        urgentie = totEinde <= 14 ? 'rood' : 'oranje';
+        if (item.contract.getekend) { status = 'zet-shiftbase'; titel = 'Verlenging getekend — nog in Shiftbase zetten'; uitleg = 'Getekend op ' + item.contract.getekend + '.'; }
+        else { status = 'wacht-tekenen'; titel = 'Verlenging verstuurd — wacht op handtekening'; uitleg = 'Verstuurd op ' + item.contract.verstuurd + '.'; }
+      }
     } else if (b.besluit === 'niet-verlengen') {
       status = 'wacht-aanzegging'; urgentie = aanzegplichtig || totEinde <= 14 ? 'rood' : 'oranje';
       titel = 'Besloten: niet verlengen — aanzegging nog versturen' + (aanzegplichtig ? ' (uiterlijk ' + item.wettelijkeDeadline + ')' : '');
@@ -129,6 +151,7 @@ function controleer(p, item) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ne)) throw new Error('Vul de nieuwe einddatum in.');
     if (item && ne <= item.eindIso) throw new Error('De nieuwe einddatum moet na ' + item.einddatum + ' liggen.');
     if (item && item.keten.vol && !p.bevestigVol) { const e = new Error('Keten vol: een nieuw tijdelijk contract wordt van rechtswege een vast contract. Kies "vast" of bevestig dat je dit weet.'); e.ketenVol = true; throw e; }
+    if (item && item.keten.grens && ne > item.keten.grens && !p.bevestigVol) { const e = new Error('Dit komt boven de 36 maanden. De keten begon op ' + nl(item.keten.start) + ', dus een tijdelijk contract kan tot en met ' + nl(item.keten.grens) + '. Loopt het langer door, dan wordt het van rechtswege een vast contract (art. 7:668a BW).'); e.ketenVol = true; throw e; }
   }
   if (p.advies && !ADVIES[p.advies]) throw new Error('Onbekend advies.');
 }
@@ -155,6 +178,7 @@ function ondertekening(bestanden, startIso, eindIso) {
 function metHandtekening(lijst, bestandenPerMid, fouten) {
   for (const x of lijst || []) {
     if (!x.vervolg || x.status !== 'afgerond') continue;
+    if (x.contract && x.contract.getekend) { x.handtekening = { getekend: true, pdf: { titel: 'Verlenging', datum: x.contract.getekend } }; x.titel += ' — getekend op ' + x.contract.getekend; continue; } // v0.69.0: getekend via het dashboard
     if (fouten && fouten[x.mid]) { x.handtekening = { onbekend: true, fout: fouten[x.mid] }; continue; }
     const o = ondertekening((bestandenPerMid || {})[x.mid], x.startIso, x.eindIso);
     x.handtekening = o;
@@ -167,4 +191,4 @@ function metHandtekening(lijst, bestandenPerMid, fouten) {
   return lijst;
 }
 
-module.exports = { vind, eindDatums, ondertekening, metHandtekening, overzicht, controleer, verstuurdeBrief, sleutel, BESLUITEN, ADVIES, VENSTER, DEADLINE };
+module.exports = { ketenGrens, contractVan, vind, eindDatums, ondertekening, metHandtekening, overzicht, controleer, verstuurdeBrief, sleutel, BESLUITEN, ADVIES, VENSTER, DEADLINE };
