@@ -22,10 +22,18 @@ function stempelNL(iso) { try { return new Date(iso).toLocaleString('nl-NL', { t
 
 // Laatste run per check uit hr_signaleringen
 async function laatsteRuns() {
-  const { data, error } = await admin().from('hr_signaleringen').select('check,tijdstip,droog,details').order('tijdstip', { ascending: false }).limit(300);
+  // v0.71.1: eerst alleen opzoeken wat per check de laatste run is, daarna alleen daarvan de bevindingen. In 'details' zitten ook complete
+  // mailvoorbeelden (HTML); die van honderden runs meelezen kostte seconden. Alleen de checks van de takenlijst tellen mee, zodat wekelijkse
+  // en maandelijkse checks niet meer wegvallen door de vele runs van andere checks.
+  const { data, error } = await admin().from('hr_signaleringen').select('id,check,tijdstip').in('check', ALLE_CHECKS).order('tijdstip', { ascending: false }).limit(1000);
   if (error) throw new Error('hr_signaleringen: ' + error.message);
-  const uit = {};
-  for (const r of data || []) if (!uit[r.check]) uit[r.check] = { tijd: r.tijdstip, gevonden: (r.details && r.details.gevonden) || [] };
+  const uit = {}, perId = {};
+  for (const r of data || []) if (!uit[r.check]) { uit[r.check] = { tijd: r.tijdstip, gevonden: [] }; perId[r.id] = r.check; }
+  if (Object.keys(perId).length) {
+    const d = await admin().from('hr_signaleringen').select('id,gevonden:details->gevonden').in('id', Object.keys(perId).map(Number));
+    if (d.error) throw new Error('hr_signaleringen: ' + d.error.message);
+    for (const r of d.data || []) if (perId[r.id]) uit[perId[r.id]].gevonden = r.gevonden || [];
+  }
   return uit;
 }
 
@@ -332,12 +340,14 @@ exports.handler = beveiligd('taken', async (event, g) => {
   // v0.71.0: ?snel=1 = alleen onze eigen database (geen Shiftbase, Academy of winkelcijfers). Het Overzicht toont die lijst meteen en vervangt hem door de volledige.
   const snel = !live && qs.snel === '1';
   const fouten = [];
+  // laadtijd per onderdeel in de functielog van Netlify (alleen milliseconden, geen gegevens)
+  const t0 = Date.now(), tijden = {}, meet = (naam, p) => p.then(x => { tijden[naam] = Date.now() - t0; return x; });
   const veilig = (p, wat) => p.catch(e => { if (wat) fouten.push(wat + ': ' + e.message); return null; });
   // Alles wat niet op elkaar hoeft te wachten tegelijk ophalen
-  const losP = live ? null : losseTaken(snel);
+  const losP = live ? null : meet('los', losseTaken(snel));
   if (losP) losP.catch(() => {}); // de fout komt hieronder alsnog bij 'await losP'
-  const vertrekP = live ? null : veilig(require('./_lib/signaleringen').vertrekkers(), 'ontslagdossiers'), loonP = live ? null : veilig(S.getLoonheffing()), wegP = live ? null : veilig(afgehandeld());
-  const [runs, vers] = await Promise.all([laatsteRuns(), live || snel ? null : verseContracten()]);
+  const vertrekP = live ? null : veilig(meet('vertrek', require('./_lib/signaleringen').vertrekkers()), 'ontslagdossiers'), loonP = live ? null : veilig(meet('loon', S.getLoonheffing())), wegP = live ? null : veilig(afgehandeld());
+  const [runs, vers] = await Promise.all([meet('runs', laatsteRuns()), live || snel ? null : meet('vers', verseContracten())]);
   const versGelukt = live || (!snel && voegVersToe(runs, vers, new Date().toISOString()));
   let taken = [];
   if (live) {
@@ -427,6 +437,7 @@ exports.handler = beveiligd('taken', async (event, g) => {
   const vandaagIso = overDagen(0), sorteer = t => t.datum || (t.urgentie === 'rood' ? vandaagIso : '9999');
   taken.sort((a, b) => sorteer(a).localeCompare(sorteer(b)) || rang[a.urgentie] - rang[b.urgentie] || String(a.naam || '').localeCompare(String(b.naam || ''), 'nl'));
   const stand = Object.keys(runs).filter(k => ALLE_CHECKS.includes(k)).map(k => ({ check: k, tijd: stempelNL(runs[k].tijd), aantal: (runs[k].gevonden || []).length }));
+  console.log('taken-tijd', JSON.stringify(Object.assign({ snel, live, totaal: Date.now() - t0 }, tijden)));
   return { taken, aantallen: { rood: taken.filter(t => t.urgentie === 'rood').length, oranje: taken.filter(t => t.urgentie === 'oranje').length, grijs: taken.filter(t => t.urgentie === 'grijs').length }, verborgen, stand, live, snel, vers: !!versGelukt, fouten, buiten };
 });
 exports._uitCheck = uitCheck; // tests

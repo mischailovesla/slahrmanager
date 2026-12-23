@@ -2,6 +2,10 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.71.1', datum: '23-12-2026', titel: 'Takenlijst sneller', punten: [
+    'De takenlijst haalt alleen nog de bevindingen van de laatste controles op, niet meer honderden oude verslagen met mailvoorbeelden.',
+    'Taken uit <b>wekelijkse en maandelijkse</b> controles (zoals weekendbeschikbaarheid en bewaartermijnen) blijven staan tot de volgende controle of tot je ze afhandelt. Eerst konden ze na ongeveer een week vanzelf verdwijnen.'
+  ] },
   { nummer: '0.71.0', datum: '23-12-2026', titel: 'Dashboard laadt sneller', punten: [
     'Het <b>Overzicht</b> toont de taken meteen met de laatst bekende stand. De contracttaken worden daarna bijgewerkt uit Shiftbase; zolang dat loopt, staat het boven de lijst.',
     '<b>Overzicht</b> en <b>dossier</b> halen hun onderdelen nu tegelijk op in plaats van na elkaar.',
