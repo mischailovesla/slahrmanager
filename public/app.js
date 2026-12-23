@@ -3968,7 +3968,7 @@
       d.aantallen = { rood: 0, oranje: 0, grijs: 0 }; d.taken.forEach(function (t) { d.aantallen[t.urgentie]++; });
       tkData = d; renderTaken();
     };
-    if (eerste) api('/api/taken?snel=1').then(function (s) { if (s.success && !klaar && ronde === tkRonde) { s.bezig = true; zet(s); } });
+    if (eerste) api('/api/taken-snel').then(function (s) { if (s.success && !klaar && ronde === tkRonde) { s.bezig = true; zet(s); } });
     var d = await api('/api/taken' + (live ? '?live=1' : ''));
     klaar = true; if (ronde !== tkRonde) return; // er loopt al een nieuwere aanvraag
     if (!d.success) {
