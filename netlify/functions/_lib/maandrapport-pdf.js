@@ -137,7 +137,7 @@ async function maakMaandrapportPdf(r, door) {
     bl.forEach((x, i) => { const xx = L + i * (bb + 8); pg.drawRectangle({ x: xx, y: y - 40, width: bb, height: 40, color: i === 3 ? KL.groenL : KL.zand }); tekst(x[0], xx + 8, y - 15, 12, F.b, i === 3 ? KL.groen : KL.donker); tekst(x[1], xx + 8, y - 26, 7, F.b); tekst(x[2], xx + 8, y - 35, 6, F.n, KL.grijs); });
     y -= 52;
     if (ko.top.length) { tekst('Hoogste kosten: ' + ko.top.map(w => w.naam + ' ' + eur(w.perJaar)).join(' · '), L, y, 8, F.n); y -= 11; }
-    tekst('Per vervanging ' + eur(ko.perVervanging) + ' (' + (ko.standaard ? 'standaard schatting' : 'opbouw door HR ingesteld') + '; opbouw per kostenpost en aanpassen: Scorekaart > Kosten van verloop).', L, y, 6.8, F.i, KL.grijs);
+    tekst('Per vervanging ' + eur(ko.perVervanging) + ' (' + (ko.standaard ? 'standaard schatting' : 'opbouw door HR ingesteld') + '; opbouw per kostenpost en aanpassen: Cijfers > Scorekaart > Kosten van verloop).', L, y, 6.8, F.i, KL.grijs);
     y -= 20;
   }
   // medewerkertevredenheid (laatste MTO-ronde)
@@ -150,7 +150,7 @@ async function maakMaandrapportPdf(r, door) {
     y -= 52;
     const ws = Object.values(m.perWinkel).filter(w => !w.verborgen && w.winkel !== '(geen winkel)').sort((a, b) => a.totaal - b.totaal);
     if (ws.length) { const rs = regels('Per winkel (laag naar hoog): ' + ws.map(w => w.winkel + ' ' + sc(w.totaal)).join(' · '), 8, F.n, B); rs.forEach(rg => { tekst(rg, L, y, 8); y -= 10.5; }); }
-    tekst('Winkels met minder dan ' + m.minN + ' reacties worden niet getoond (anonimiteit). Volledig rapport: In dienst > Tevredenheid (MTO).', L, y, 6.8, F.i, KL.grijs);
+    tekst('Winkels met minder dan ' + m.minN + ' reacties worden niet getoond (anonimiteit). Volledig rapport: Cijfers > Tevredenheid (MTO).', L, y, 6.8, F.i, KL.grijs);
     y -= 20;
   }
 

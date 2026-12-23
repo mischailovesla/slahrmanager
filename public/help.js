@@ -6,6 +6,14 @@ window.HR_HELP = {
       '<p>Het HR Dashboard is de plek waar HR (Mischa, Jodi, Ymke) het hele traject van een medewerker volgt: <b>instroom → in dienst → uitstroom</b>. Gegevens over medewerkers, contracten en verzuim komen uit <b>Shiftbase</b>; brieven, handtekeningen en dossiers staan in het dashboard zelf.</p>'
       + '<p>Veel gaat automatisch: mails, herinneringen, afvinken en doorsturen naar salaris. Jij beslist en voert de gesprekken. Store managers werken niet in het dashboard; zij krijgen elke maandag een winkelmail.</p>'
       + '<p><b>Rollen:</b> <i>beheerder</i> (alles, ook instellingen), <i>hr</i> (alles behalve instellingen), <i>keuken</i> (Jop: alleen de takenlijst met keukenmedewerkers). Franchisewinkels (Groningen, Haarlem, Amersfoort) staan er bewust niet in.</p>' },
+    { id: 'menu', titel: 'Waar vind ik wat', html:
+      '<table class="help-tab"><thead><tr><th>Menu</th><th>Wat staat er</th></tr></thead><tbody>'
+      + '<tr><td>In &amp; uit dienst</td><td>starten, contracten en verlengen, overplaatsen, vertrekken</td></tr>'
+      + '<tr><td>Loon &amp; verlof</td><td>loonronde, loonstroken, loonheffingskorting, fooi, declaraties, vakantie</td></tr>'
+      + '<tr><td>Gesprekken &amp; brieven</td><td>gesprekken, vrije brieven, waarschuwingen, sommaties, eindtijd en HACCP</td></tr>'
+      + '<tr><td>Cijfers</td><td>scorekaart, winkelprestaties, training, tevredenheid, verloop</td></tr>'
+      + '<tr><td>Beheer</td><td>signaleringen, winkelmail, templates, export, AVG</td></tr></tbody></table>'
+      + '<p>Sneller: klik <b>🔍 Zoeken</b> of druk <b>⌘K</b> (Windows: Ctrl K). Typ een scherm, een onderwerp (bijv. <i>bonnetje</i>) of de naam van een medewerker en druk Enter.</p>' },
     { id: 'dag', titel: 'Elke dag: het Overzicht', html:
       '<ol><li>Open <b>Overzicht → Te doen</b>. Rood = vandaag, oranje = deze week, grijs = ter info.</li>'
       + '<li>Elke taak heeft een groene hoofdknop (bijv. <i>Besluit vastleggen</i>, <i>Mail</i>, <i>Gesprek vastleggen</i>). Onder <b>⋯</b> staan de andere acties, zoals het dossier openen.</li>'
@@ -46,7 +54,7 @@ window.HR_HELP = {
       + '<li><b>Proeftijd</b> — ongeveer 10 dagen voor het einde verschijnt een taak. Adviseert de store manager <i>stoppen</i>, dan wordt de taak rood: de brief moet vóór het einde van de proeftijd bij de medewerker zijn.</li>'
       + '<li>Klopt de keten niet (bijv. een contract dat geen nieuw contract was)? In het dossier kun je het aantal contracten corrigeren.</li></ul>' },
     { id: 'uitstroom', titel: 'Uitstroom: van brief tot salaris', html:
-      '<ol><li><b>Brief versturen</b> — Uitstroom → <i>Nieuwe mail + PDF</i>: ontslagbevestiging (NL/EN), aanzegging of proeftijdbrief. De offboarding-checklist start vanzelf.</li>'
+      '<ol><li><b>Brief versturen</b> — In &amp; uit dienst → Ontslag &amp; aanzegging → <i>Nieuwe mail + PDF</i>: ontslagbevestiging (NL/EN), aanzegging of proeftijdbrief. De offboarding-checklist start vanzelf.</li>'
       + '<li><b>Tekenen</b> — de medewerker tekent digitaal via de link in de mail (met een code per mail). Geen reactie: herinneringen gaan vanzelf.</li>'
       + '<li><b>Naar salaris</b> — getekend en geen ⚠? Dan gaat het direct naar Mahdia en staat <i>Verwerkt</i> vanzelf aan. Anders staat het onder <i>Klaar voor salaris</i>: klik <b>→ Salaris</b>.</li>'
       + '<li><b>Offboarding afronden</b> — sleutels en kleding, toegang, getuigschrift en exitgesprek vink je zelf af.</li></ol>'
@@ -72,7 +80,7 @@ window.HR_HELP = {
     { id: 'verzuim', titel: 'Verzuim en gesprekken', html:
       '<ul><li>Verzuim komt uit Shiftbase (goedgekeurde ziekmeldingen). Meldingen binnen 4 weken tellen als één periode (Wet verbetering poortwachter).</li>'
       + '<li>Taken bij de <b>poortwachter-mijlpalen</b> (dag 42, 56, 294, 364) en bij <b>frequent verzuim</b> (3+ meldingen in 12 maanden).</li>'
-      + '<li>Gesprekken leg je vast bij <b>Dossier → Gesprekken</b>. Bij een verzuimgesprek kies je uit vaste velden: <b>nooit medische informatie</b> (diagnose, klachten, oorzaak) vastleggen — dat is voor de bedrijfsarts.</li></ul>' },
+      + '<li>Gesprekken leg je vast bij <b>Gesprekken &amp; brieven → Gesprekken</b>. Bij een verzuimgesprek kies je uit vaste velden: <b>nooit medische informatie</b> (diagnose, klachten, oorzaak) vastleggen — dat is voor de bedrijfsarts.</li></ul>' },
     { id: 'meldingen', titel: 'Meldingen en wat je dan doet', html:
       '<table class="help-tab"><thead><tr><th>Melding</th><th>Wat je doet</th></tr></thead><tbody>'
       + '<tr><td>Mail niet aangekomen</td><td>E-mailadres controleren (Shiftbase en ✎ Gegevens wijzigen), opnieuw versturen, taak afhandelen.</td></tr>'
@@ -84,31 +92,31 @@ window.HR_HELP = {
       + '<tr><td>CAO-jeugdlonen verouderd</td><td>Mischa vragen de nieuwe loontabel in te vullen (elk half jaar).</td></tr>'
       + '</tbody></table>' },
     { id: 'haccp', titel: 'HACCP-naleving', html:
-      '<ol><li>Open <b>Dossier → HACCP-naleving</b>. Standaard zie je de afgelopen 4 weken; kies eventueel één lijst.</li>'
+      '<ol><li>Open <b>Gesprekken &amp; brieven → HACCP-naleving</b>. Standaard zie je de afgelopen 4 weken; kies eventueel één lijst.</li>'
       + '<li>Bovenaan per winkel: hoeveel verplichte lijsten er waren, hoeveel <b>niet zijn afgerond</b> en hoeveel te laat. Te laat is alleen een signaal.</li>'
       + '<li><b>Per medewerker</b>: hoe vaak iemand in het tijdvak van een verplichte lijst op het rooster stond en hoe vaak die lijst toen niet is afgerond. Klik <b>Details</b> voor de dagen.</li>'
       + '<li>Klik <b>⚠ Waarschuwing</b>. De gewone waarschuwing opent met de dagen en diensten in de toelichting en HR50 + HR57 aangevinkt. Lees na, pas aan en verstuur.</li></ol>'
       + '<p>Een dienst telt mee als hij minstens 30 minuten in het tijdvak valt. Een dag waarop niemand op het rooster stond, telt niet mee. Klopt een lijst niet voor een winkel (bijv. geen levering op die dag), zet hem dan in Kas uit voor die winkel.</p>' },
     { id: 'declaraties', titel: 'Declaraties', html:
       '<ol><li>Medewerkers dienen een voorgeschoten uitgave in via <b>SLA Academy → Profiel → Declaraties</b>: datum, waar gekocht, bedrag, omschrijving, IBAN en een foto of scan van het bonnetje. Het IBAN hoeven ze maar één keer in te vullen.</li>'
-      + '<li>Open <b>In dienst → Declaraties</b>. Onder <b>Open</b> staat alles wat nog betaald moet worden. Klik <b>🧾</b> om het bonnetje te bekijken.</li>'
+      + '<li>Open <b>Loon &amp; verlof → Declaraties</b>. Onder <b>Open</b> staat alles wat nog betaald moet worden. Klik <b>🧾</b> om het bonnetje te bekijken.</li>'
       + '<li>Betaal via de bank (handig: <b>📥 CSV</b> met naam, IBAN en bedrag). Vink daarna de betaalde declaraties aan en klik <b>✓ Geselecteerde betaald</b>, of <b>✓ Betaald</b> op één regel.</li>'
       + '<li>Klopt er iets niet? Klik <b>✕</b> en geef een reden. De medewerker krijgt die per mail en kan een verbeterde declaratie indienen.</li></ol>'
       + '<p><b>Mogelijk dubbel</b> betekent: zelfde medewerker, zelfde aankoopdatum en zelfde bedrag. Kijk dan even naar beide bonnetjes.</p>' },
     { id: 'loonstroken', titel: 'Loonstroken (Exact Online)', html:
       '<p>De loonstroken die HRM Online per BV mailt, komen <b>elk uur vanzelf</b> binnen. Je hoeft dan alleen stap 3 te doen. Zelf toevoegen (bijv. oudere maanden):</p><ol><li>Download in <b>Exact Online</b> de loonstroken van de maand als PDF: één bestand per BV met alle medewerkers.</li>'
-      + '<li>Open <b>In dienst → Loonstroken</b> en sleep de PDF\'s in het vak (of klik erop om ze te kiezen). Het dashboard knipt elke PDF per medewerker en laat zien hoeveel stroken het vond.</li>'
+      + '<li>Open <b>Loon &amp; verlof → Loonstroken</b> en sleep de PDF\'s in het vak (of klik erop om ze te kiezen). Het dashboard knipt elke PDF per medewerker en laat zien hoeveel stroken het vond.</li>'
       + '<li>Kijk naar de kolom <b>Koppeling</b>. <b>✓</b> is goed. Bij <b>voorstel</b> controleer je de naam en klik je <b>✓ klopt</b>. Bij <b>niet gekoppeld</b> kies je via <b>⋯ → 🔗</b> de juiste medewerker (staat iemand niet in de lijst, dan is hij uit dienst; de strook blijft gewoon te downloaden).</li>'
       + '<li><b>Iemand vraagt om loonstroken</b> (bijv. voor DUO): typ de naam in het zoekveld (zoekt in alle maanden), vink de maanden aan en kies <b>📄 Download als één PDF</b> of <b>✉ Mail naar medewerker</b>.</li></ol>'
       + '<p>Mailen gaat <b>alleen naar het e-mailadres uit Shiftbase</b>. Vraagt iemand om de stroken naar een ander adres te sturen, controleer dan eerst bij de store manager of het echt de medewerker is, en laat het adres eventueel in Shiftbase aanpassen. Alleen personen met salarisinzage zien deze pagina.</p>' },
     { id: 'fooi', titel: 'Fooiverdeling', html:
-      '<ol><li>Open <b>In dienst → Fooiverdeling</b>. De maand staat standaard op vorige maand.</li>'
+      '<ol><li>Open <b>Loon &amp; verlof → Fooiverdeling</b>. De maand staat standaard op vorige maand.</li>'
       + '<li>Plak de tabel uit de mail van Jop in het vak links en klik <b>Invullen</b>. Franchise en Haarlem worden overgeslagen.</li>'
       + '<li>Controleer de gele meldingen. Staan er nog <i>niet-goedgekeurde timesheets</i>, laat die eerst goedkeuren in Shiftbase en klik ↻.</li>'
       + '<li>Klik <b>✓ Vastleggen</b>. Daarna <b>📄 PDF</b> achter een winkel, of <b>📄 PDF per winkel</b> voor een zip met alle winkels. De fooi wordt <b>contant</b> uitgekeerd in de winkel; <b>📥 CSV</b> is er voor wie de lijst in Excel wil.</li></ol>'
       + '<p><b>Gedeelde BV:</b> sleutel per winkel = (urenaandeel + omzetaandeel) ÷ 2. <b>Per medewerker:</b> fooi winkel × eigen uren ÷ alle uren in die winkel. Geklokte uren excl. pauze; afgewezen timesheets tellen niet.</p>' },
     { id: 'eindtijd', titel: 'Eindtijd & afsluiten', html:
-      '<ol><li>Open <b>Dossier → Eindtijd &amp; afsluiten</b>. Kies een periode en klik <b>Analyseer</b>: de klokdata komt uit Shiftbase (timesheets + rooster). Heb je een Excel-export <i>Urenregistratie</i> uit Shiftbase, kies dan <b>Excel-export</b> en upload die.</li>'
+      '<ol><li>Open <b>Gesprekken &amp; brieven → Eindtijd &amp; afsluiten</b>. Kies een periode en klik <b>Analyseer</b>: de klokdata komt uit Shiftbase (timesheets + rooster). Heb je een Excel-export <i>Urenregistratie</i> uit Shiftbase, kies dan <b>Excel-export</b> en upload die.</li>'
       + '<li>De tabel bovenaan vergelijkt alle winkels: op hoeveel avonden de laatste uitklok meer dan 30 minuten na het laatste roostereinde lag, de gemiddelde uitloop, de extra betaalde uren en de kosten inclusief 35% werkgeverslasten. Klik een winkel voor de details.</li>'
       + '<li>Per medewerker zie je de sluitdiensten, hoe vaak meer dan 30 minuten te laat, hoe vaak na 22:00 en of de teambrief al is ontvangen. <b>Diensten</b> toont elke dienst met rooster, uitklok en wie hem goedkeurde.</li>'
       + '<li>Stuur eerst de <b>✉ Teambrief</b> aan de winkel (iedereen krijgt een eigen mail; de brief komt in het dossier onder Vrije brieven).</li>'
@@ -118,10 +126,10 @@ window.HR_HELP = {
     { id: 'cijfers', titel: 'Scorekaart en cijfers', html:
       '<p>De <b>Scorekaart</b> zet elke winkel naast het SLA-gemiddelde over 3, 6 of 12 maanden. <span class="badge br">rood</span> = duidelijk slechter, <span class="badge bo">oranje</span> = iets slechter, grijs = te weinig gegevens.</p>'
       + '<ul><li>Uitstroom: verloop, vertrek binnen 90 dagen, eNPS exit, aanzegging op tijd.</li><li>Instroom: uitval ≤ 90 dagen, check-in, onboarding op tijd.</li><li>In dienst: verzuim, meldingsfrequentie, frequent verzuim, verzuimgesprek ≤ 30 d.</li><li>Training: welkomstcollectie en certificaten (Academy).</li><li>Dossiers: loonheffing ≤ 7 d, getekend na.</li></ul>'
-      + '<p>Klik een winkel aan voor details en een <b>PDF voor het overleg</b>. Onder Instroom/Uitstroom vind je ook de <b>Verloopanalyse</b>, <b>Vroeg vertrek</b>, <b>Kosten van verloop</b> en het <b>maandrapport</b>.</p>' },
+      + '<p>Klik een winkel aan voor details en een <b>PDF voor het overleg</b>. Onder <b>Cijfers</b> vind je ook de <b>Verloopanalyse</b>, <b>Vroeg vertrek</b>, <b>Kosten van verloop</b> en het <b>maandrapport</b>.</p>' },
     { id: 'privacy', titel: 'Privacy (AVG)', html:
       '<ul><li>Leg alleen vast wat nodig is; nooit medische informatie, ook niet in notities of gesprekken.</li>'
-      + '<li>Alles wat je doet wordt gelogd (Beheer → Toegangslog en het actielog per dossier).</li>'
+      + '<li>Alles wat je doet wordt gelogd (Beheer → Toegang &amp; log en het actielog per dossier).</li>'
       + '<li><b>Beheer → Bewaartermijnen</b>: oud-medewerkers voorbij de wettelijke termijn (dossier 2 jaar, loonheffing/kopie ID 5 jaar) kan een beheerder opschonen.</li>'
       + '<li>De winkelmail bevat persoonsgegevens: store managers mogen hem niet doorsturen.</li></ul>' },
     { id: 'handwerk', titel: 'Wat blijft handwerk', html:
@@ -145,13 +153,13 @@ window.HR_HELP = {
     { v: 'Kan ik een fooiverdeling nog aanpassen na het vastleggen?', a: 'Ja: klik <b>Heropenen</b>. De verdeling wordt dan opnieuw berekend met de actuele uren uit Shiftbase. Leg hem daarna opnieuw vast.' },
     { v: 'Ik heb iets afgehandeld, maar de taak staat er nog. Hoe kan dat?', a: 'De takenlijst toont de stand van de controles van vanochtend. Klik <b>Verse stand</b>: de controles draaien opnieuw en de nieuwe stand blijft bewaard. Staat het er dan nog, kies onder ⋯ een afhandel-optie.' },
     { v: 'Waarom ging een getekend dossier niet automatisch naar salaris?', a: 'Dan staat er een ⚠ bij (de dossiercontrole vond een afwijking met Shiftbase), het document staat nog in Google Drive, het dossier is van vóór 1 oktober 2026 of <i>Automatisch naar salaris</i> staat uit. Los de ⚠ op en klik <b>→ Salaris</b>.' },
-    { v: 'Er staat een verkeerde datum of BV in een ontslagdossier. Hoe pas ik dat aan?', a: 'Uitstroom → bij de regel <b>✎ Gegevens wijzigen</b>. Is de brief al verstuurd met de foute gegevens, stuur dan een nieuwe brief op dezelfde regel; de oude ondertekening vervalt dan.' },
+    { v: 'Er staat een verkeerde datum of BV in een ontslagdossier. Hoe pas ik dat aan?', a: 'In &amp; uit dienst → Ontslag &amp; aanzegging → bij de regel <b>✎ Gegevens wijzigen</b>. Is de brief al verstuurd met de foute gegevens, stuur dan een nieuwe brief op dezelfde regel; de oude ondertekening vervalt dan.' },
     { v: 'De medewerker zegt dat de mail niet is aangekomen.', a: 'Kijk eerst of er een taak <i>Mail niet aangekomen</i> staat. Controleer het e-mailadres in Shiftbase en in het dossier, laat ook de spammap checken en verstuur opnieuw. Een nieuwe uploadlink maak je via ⋯ → 🔗 Uploadlink.' },
     { v: 'Hoe telt het dashboard het aantal contracten (de keten)?', a: 'Shiftbase knipt een contract op bij een loonwijziging (1 januari, 1 juli, verjaardag). Die knippen telt het dashboard niet als nieuw contract. Alleen een nieuwe afspraak met een andere looptijd telt. Klopt het toch niet, corrigeer het aantal in het dossier.' },
-    { v: 'Bij een taak staat een besluit dat ik niet herken. Wie heeft dat vastgelegd?', a: 'Achter het besluit staat wie het vastlegde en wanneer, bijv. “(Mischa, 22-10)”. Alle besluiten staan ook in Beheer → Toegangslog (actie <i>verlenging-besluit</i>). Klopt het niet: open de taak, ⋯ → <i>Besluit wijzigen</i> → <i>Besluit intrekken</i>.' },
+    { v: 'Bij een taak staat een besluit dat ik niet herken. Wie heeft dat vastgelegd?', a: 'Achter het besluit staat wie het vastlegde en wanneer, bijv. “(Mischa, 22-10)”. Alle besluiten staan ook in Beheer → Toegang &amp; log (actie <i>verlenging-besluit</i>). Klopt het niet: open de taak, ⋯ → <i>Besluit wijzigen</i> → <i>Besluit intrekken</i>.' },
     { v: 'Wat doet de store manager precies met de adviesknop?', a: 'Hij of zij opent zonder inlog een pagina en kiest verlengen / niet verlengen / twijfel (of bij de proeftijd: doorgaan / stoppen / twijfel), met een korte toelichting. Het advies staat daarna in de taak. Het besluit blijft bij HR.' },
-    { v: 'Er staat een fout in een verstuurd contract op maat (bijv. het IBAN). Hoe pas ik dat aan?', a: 'Instroom → <b>Contract op maat</b> → bij Verstuurde contracten op <b>Opnieuw gebruiken</b> klikken. Het contract komt terug in het formulier; vul BSN en IBAN opnieuw in (die staan niet in het logboek), verbeter de fout en klik <b>Verstuur ter ondertekening</b>. De oude ondertekenlink vervalt dan vanzelf. Al ondertekend? Dan is een nieuw contract alleen nodig als de afspraken veranderen; een ander IBAN geef je door aan de salarisadministratie.' },
-    { v: 'Een huisregel is veranderd. Hoe komt dat in alle contracten?', a: 'Instroom → <b>Shiftbase-templates</b>: pas de regel aan onder Huisregels en klik Opslaan. Download daarna per winkel de zip en vervang de templates in Shiftbase. Contract op maat gebruikt de nieuwe lijst meteen. Al getekende contracten veranderen niet mee.' },
+    { v: 'Er staat een fout in een verstuurd contract op maat (bijv. het IBAN). Hoe pas ik dat aan?', a: 'In &amp; uit dienst → <b>Contract op maat</b> → bij Verstuurde contracten op <b>Opnieuw gebruiken</b> klikken. Het contract komt terug in het formulier; vul BSN en IBAN opnieuw in (die staan niet in het logboek), verbeter de fout en klik <b>Verstuur ter ondertekening</b>. De oude ondertekenlink vervalt dan vanzelf. Al ondertekend? Dan is een nieuw contract alleen nodig als de afspraken veranderen; een ander IBAN geef je door aan de salarisadministratie.' },
+    { v: 'Een huisregel is veranderd. Hoe komt dat in alle contracten?', a: 'Beheer → <b>Shiftbase-templates</b>: pas de regel aan onder Huisregels en klik Opslaan. Download daarna per winkel de zip en vervang de templates in Shiftbase. Contract op maat gebruikt de nieuwe lijst meteen. Al getekende contracten veranderen niet mee.' },
     { v: 'Hoe zet ik de winkelmail aan voor een winkel?', a: 'Beheer → Winkelmail store managers: vul het mailadres van het winkelaccount in, vink <i>meesturen</i> aan, zet <i>Winkelmail aan</i> en haal de proefstand eraf. Met <i>Voorbeeld</i> zie je eerst wat de winkel zou krijgen.' },
     { v: 'Waarom staat een medewerker van Groningen, Haarlem of Amersfoort er niet in?', a: 'Dat zijn franchisewinkels; die horen bewust niet in het HR Dashboard.' },
     { v: 'Waarom krijgt Jop andere meldingen dan wij?', a: 'De keuken valt onder Jop. Alle signalen over keukenmedewerkers gaan naar hem, niet naar HR. Met de keukenrol ziet hij alleen de takenlijst.' },

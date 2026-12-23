@@ -29,6 +29,27 @@ async function laatsteRuns() {
   return uit;
 }
 
+// v0.69.1: contracttaken altijd vers uit Shiftbase, niet de uitslag van de ochtendcontrole (07:05). Anders blijven opgeloste meldingen,
+// getekende contracten en nieuwe besluiten een dag lang verkeerd staan. Droogloop: geen mails, geen logregel.
+// Lukt het niet (fout, te traag, of Shiftbase geeft ineens niets terug), dan geldt de laatst bewaarde uitslag.
+const VERS = ['verlengingen', 'contractketen', 'aanzegtermijnen'], VERS_MAX_MS = 6000;
+async function verseContracten(maxMs) {
+  let klok;
+  try {
+    const sig = require('./_lib/signaleringen'), contracten = require('./_lib/shiftbase').sbGet('contracts');
+    const werk = Promise.all([contracten, ...VERS.map(n => sig.CHECKS[n](true))]);
+    const r = await Promise.race([werk, new Promise((ok, fout) => { klok = setTimeout(() => fout(new Error('duurt te lang')), maxMs || VERS_MAX_MS); })]);
+    if (!(r[0] || []).length) throw new Error('geen contracten ontvangen');
+    return Object.fromEntries(VERS.map((n, i) => [n, r[i + 1].gevonden || []]));
+  } catch (e) { console.warn('verse contracttaken:', e.message); return null; }
+  finally { clearTimeout(klok); }
+}
+function voegVersToe(runs, vers, nu) {
+  if (!vers) return false;
+  if (!vers.verlengingen.length && ((runs.verlengingen || {}).gevonden || []).length >= 5) return false; // van veel naar niets: niet vertrouwen
+  VERS.forEach(n => { runs[n] = { tijd: nu, gevonden: vers[n] }; }); return true;
+}
+
 // Vertaling van check-bevindingen naar taken
 function uitCheck(naam, items, tijd) {
   const t = [];
@@ -297,7 +318,8 @@ exports.handler = beveiligd('taken', async (event, g) => {
   }
   const qs = event.queryStringParameters || {};
   const live = qs.live === '1';
-  const runs = await laatsteRuns();
+  const [runs, vers] = await Promise.all([laatsteRuns(), live ? null : verseContracten()]);
+  if (!live) voegVersToe(runs, vers, new Date().toISOString());
   let taken = [];
   const fouten = [];
   if (live) {
@@ -398,3 +420,4 @@ exports.handler = beveiligd('taken', async (event, g) => {
 });
 exports._uitCheck = uitCheck; // tests
 exports._isoVan = isoVan;
+exports._test = { verseContracten, voegVersToe }; // tests/taken-vers.test.js

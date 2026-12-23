@@ -2,6 +2,15 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.70.0', datum: '23-12-2026', titel: 'Overzichtelijker menu en zoeken', punten: [
+    'Het menu is ingedeeld op wat je komt doen: <b>In & uit dienst</b>, <b>Loon & verlof</b>, <b>Gesprekken & brieven</b>, <b>Cijfers</b> en <b>Beheer</b>. Binnen elk menu staan de schermen onder kopjes. Er is geen scherm verdwenen.',
+    '<b>Scorekaart</b> en <b>Winkelprestaties</b> staan nu onder Cijfers, <b>Signaleringen</b> en <b>Shiftbase-templates</b> onder Beheer.',
+    'Nieuw: <b>🔍 Zoeken</b> (of ⌘K / Ctrl K). Typ een scherm, een onderwerp zoals <i>bonnetje</i>, of de naam van een medewerker en druk Enter. Zonder tekst zie je de schermen die je het laatst gebruikte.'
+  ] },
+  { nummer: '0.69.1', datum: '23-12-2026', titel: 'Overzicht: contracttaken altijd actueel', punten: [
+    'De taken onder <b>Contracten & verlengingen</b> komen nu bij elke keer openen vers uit Shiftbase. Eerst stond daar de uitslag van de ochtendcontrole, waardoor opgeloste meldingen en getekende contracten tot de volgende dag bleven staan.',
+    'Is Shiftbase even niet bereikbaar, dan zie je de laatst bewaarde stand.'
+  ] },
   { nummer: '0.69.0', datum: '23-12-2026', titel: 'Verlengingen vanuit het dashboard', punten: [
     'Na het besluit <b>verlengen</b> maak je het contract direct in het dashboard: tijdelijk of vast. De gegevens uit Shiftbase staan al ingevuld. Je kunt een voorbeeld bekijken, een test naar jezelf sturen en het contract versturen met een tekenlink.',
     'Na het tekenen zet je het nieuwe contract met <b>Zet in Shiftbase</b> in Shiftbase, na een controlescherm.',

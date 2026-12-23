@@ -9,7 +9,13 @@ const { normNaam } = require('./util');
 const API = 'https://api.shiftbase.com/api/';
 const UITGESLOTEN = new Set(SB_UITGESLOTEN_NAMEN.map(normNaam));
 
-async function sbGet(pad) {
+// v0.69.1: wordt hetzelfde tegelijk opgevraagd, dan delen die aanvragen één antwoord (scheelt Shiftbase-verkeer; er wordt niets bewaard)
+const _lopend = {};
+function sbGet(pad) {
+  if (!_lopend[pad]) _lopend[pad] = haalOp(pad).finally(() => { delete _lopend[pad]; });
+  return _lopend[pad];
+}
+async function haalOp(pad) {
   const key = process.env.SHIFTBASE_KEY;
   if (!key) throw new Error('SHIFTBASE_KEY ontbreekt');
   // Shiftbase geeft af en toe kort een 502/503/504 (onderhoud/overbelasting): tot 3x opnieuw proberen met oplopende wachttijd

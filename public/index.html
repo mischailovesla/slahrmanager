@@ -38,13 +38,14 @@
 <div class="nav" id="nav">
   <button class="active" data-tab="overview">Overzicht</button>
   <button data-tab="dossier">Medewerkers</button>
-  <button data-tab="signalering">Signaleringen</button>
-  <button data-tab="scorekaart">Scorekaart</button>
-  <button data-tab="winkelprestaties">Winkelprestaties</button>
-  <!-- lifecycle-groepen worden door app.js opgebouwd -->
+  <!-- de menu's worden door app.js opgebouwd (GROEPEN) -->
   <div class="spacer"></div>
+  <button type="button" class="zk-knop" id="zk-knop" title="Zoek een scherm of medewerker"><span class="zk-t">🔍 Zoeken</span><kbd id="zk-toets">⌘K</kbd></button>
   <button data-tab="help" class="help-knop">Help<span class="help-stip" id="help-stip" style="display:none" title="Nieuw sinds je laatste bezoek"></span></button>
 </div>
+
+<!-- v0.70.0: zoekvenster -->
+<div class="zk-venster" id="zk-venster"><div class="zk-box" role="dialog" aria-label="Zoeken"><input type="text" id="zk-in" placeholder="Zoek een scherm of medewerker…" autocomplete="off"><div class="zk-res" id="zk-res"></div><div class="zk-voet">↑ ↓ kiezen · Enter openen · Esc sluiten</div></div></div>
 
 <div class="main">
 

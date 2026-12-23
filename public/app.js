@@ -5,13 +5,33 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var sb = null, sessie = null, cfg = null, ovData = null, medewerkers = [];
 
-  // ---------- Nav: lifecycle-groepen (zelfde indeling als Layout.gs v1.8) ----------
+  // ---------- Nav (v0.70.0): ingedeeld op wat je komt doen, met kopjes per menu ----------
+  // Een scherm verplaatsen of toevoegen = alleen hier. Derde waarde: extra zoekwoorden voor het zoekvenster.
+  var LOS = [['overview', 'Overzicht', 'taken te doen start'], ['dossier', 'Medewerkers', 'dossier personeel']];
   var GROEPEN = [
-    { label: 'Instroom', items: [['loonheffing', 'Loonheffingsverklaring'], ['contract', 'Contracten & starters'], ['nieuwemw', 'Nieuwe medewerker'], ['contractmaatwerk', 'Contract op maat'], ['sbtemplates', 'Shiftbase-templates'], ['checkin', 'Check-in 30/60'], ['eerstedienst', 'Tijd tot eerste dienst']] },
-    { label: 'In dienst', items: [['loonheffingskorting', 'Loonheffingskorting'], ['oproepaanbod', 'Oproepaanbod'], ['overplaatsing', 'Overplaatsing'], ['vakantie', 'Vakantieplanner'], ['loonadmin', 'Loonadministratie'], ['vastloners', 'Vastloners'], ['fooi', 'Fooiverdeling'], ['declaraties', 'Declaraties'], ['loonstroken', 'Loonstroken'], ['training', 'Training (Academy)'], ['verlenging', 'Contractverlenging'], ['mto', 'Tevredenheid (MTO)']] },
-    { label: 'Dossier', items: [['gesprekken', 'Gesprekken'], ['beschikbaarheid', 'Beschikbaarheid'], ['waarschuwing', 'Waarschuwingen'], ['eindtijd', 'Eindtijd & afsluiten'], ['haccp', 'HACCP-naleving'], ['sommatie', 'Sommaties'], ['brief', 'Vrije brieven']] },
-    { label: 'Uitstroom', items: [['ontslag', 'Ontslag & aanzegging'], ['verloopanalyse', 'Verloopanalyse'], ['exit', 'Exit-surveys']] },
-    { label: 'Beheer', items: [['winkelmail', 'Winkelmail store managers'], ['toegang', 'Toegang & log (AVG)'], ['bewaartermijn', 'Bewaartermijnen (AVG)'], ['archief', 'Archief herstellen'], ['gegevens', 'Gegevens & export']] }
+    { label: 'In & uit dienst', kolommen: [
+      ['Starten', [['nieuwemw', 'Nieuwe medewerker', 'onboarding aannemen welkom'], ['contract', 'Contracten & starters', 'instroom'], ['loonheffing', 'Loonheffingsverklaring', 'indiensttredingsformulier belasting'], ['checkin', 'Check-in 30/60', 'onboarding vragenlijst']]],
+      ['Contract', [['verlenging', 'Contractverlenging', 'verlengen aflopend keten'], ['contractmaatwerk', 'Contract op maat', 'arbeidsovereenkomst'], ['oproepaanbod', 'Oproepaanbod', 'vaste uren arbeidsomvang nulurencontract'], ['overplaatsing', 'Overplaatsing', 'andere winkel bv standplaats']]],
+      ['Vertrekken', [['ontslag', 'Ontslag & aanzegging', 'uitstroom opzeggen proeftijd'], ['exit', 'Exit-surveys', 'uitstroom vertrek vragenlijst']]]
+    ] },
+    { label: 'Loon & verlof', kolommen: [
+      ['Loon', [['loonadmin', 'Loonadministratie', 'mahdia salaris loonronde uren'], ['vastloners', 'Vastloners', 'store managers wachtdagen salaris'], ['loonstroken', 'Loonstroken', 'exact salarisstrook duo'], ['loonheffingskorting', 'Loonheffingskorting', 'belasting']]],
+      ['Uitbetalen & verlof', [['fooi', 'Fooiverdeling', 'tips'], ['declaraties', 'Declaraties', 'bonnetje onkosten'], ['vakantie', 'Vakantieplanner', 'verlof vrij afwezigheid']]]
+    ] },
+    { label: 'Gesprekken & brieven', kolommen: [
+      ['Vastleggen', [['gesprekken', 'Gesprekken', 'verzuim functioneren vervolgafspraak'], ['brief', 'Vrije brieven', 'mail pdf']]],
+      ['Aanspreken', [['waarschuwing', 'Waarschuwingen', 'huisregels'], ['sommatie', 'Sommaties', 'afwezig oproepbrief staande voet'], ['beschikbaarheid', 'Beschikbaarheid', 'weekend']]],
+      ['Controleren', [['eindtijd', 'Eindtijd & afsluiten', 'sluitdienst uitklok te laat'], ['haccp', 'HACCP-naleving', 'voedselveiligheid lijsten']]]
+    ] },
+    { label: 'Cijfers', kolommen: [
+      ['Per winkel', [['scorekaart', 'Scorekaart', 'kpi maandrapport verzuim'], ['winkelprestaties', 'Winkelprestaties', 'mystery guest google loonkosten omzet']]],
+      ['Team', [['training', 'Training (Academy)', 'certificaten opleiding'], ['mto', 'Tevredenheid (MTO)', 'onderzoek enps'], ['verloopanalyse', 'Verloopanalyse', 'uitstroom instroom'], ['eerstedienst', 'Tijd tot eerste dienst', 'instroom starters']]]
+    ] },
+    { label: 'Beheer', kolommen: [
+      ['Automatisch', [['signalering', 'Signaleringen', 'checks ontvangers runs'], ['winkelmail', 'Winkelmail store managers', 'maandag']]],
+      ['Instellingen', [['sbtemplates', 'Shiftbase-templates', 'huisregels contracttemplates'], ['gegevens', 'Gegevens & export', 'csv back-up']]],
+      ['Privacy (AVG)', [['toegang', 'Toegang & log', 'avg toegangslog gebruikers'], ['bewaartermijn', 'Bewaartermijnen', 'avg verwijderen opschonen'], ['archief', 'Archief herstellen', 'terugzetten']]]
+    ] }
   ];
   // Welke modules in deze stap al "echt" zijn (de rest opent een placeholder)
   var ECHT = { nieuwemw: 1, eerstedienst: 1, sbtemplates: 1, contractmaatwerk: 1, help: 1, winkelmail: 1, overview: 1, dossier: 1, loonheffing: 1, brief: 1, ontslag: 1, sommatie: 1, overplaatsing: 1, signalering: 1, waarschuwing: 1, eindtijd: 1, haccp: 1, beschikbaarheid: 1, loonheffingskorting: 1, contract: 1, vastloners: 1, loonadmin: 1, fooi: 1, declaraties: 1, loonstroken: 1, vakantie: 1, verloopanalyse: 1, toegang: 1, bewaartermijn: 1, archief: 1, gegevens: 1, oproepaanbod: 1, exit: 1, checkin: 1, scorekaart: 1, winkelprestaties: 1, gesprekken: 1, training: 1, verlenging: 1, mto: 1 };
@@ -20,26 +40,94 @@
     var nav = g('nav'), spacer = nav.querySelector('.spacer');
     GROEPEN.forEach(function (gr) {
       var wrap = document.createElement('div'); wrap.className = 'lay-groep';
-      var kop = document.createElement('button'); kop.className = 'lay-kop'; kop.type = 'button';
+      var kop = document.createElement('button'); kop.className = 'lay-kop'; kop.type = 'button'; kop.setAttribute('aria-expanded', 'false');
       kop.innerHTML = esc(gr.label) + ' <span class="lay-chev">▼</span>';
       var drop = document.createElement('div'); drop.className = 'lay-drop';
-      gr.items.forEach(function (it) {
-        var b = document.createElement('button'); b.type = 'button';
-        b.setAttribute('data-tab', it[0]);
-        if (ECHT[it[0]]) { b.textContent = it[1]; }
-        else { b.className = 'binnenkort'; b.innerHTML = esc(it[1]) + '<small>Apps Script</small>'; b.title = 'Nog in het bestaande dashboard'; }
-        b.onclick = function (e) { e.stopPropagation(); sluitDrops(); swT(it[0], it[1]); };
-        drop.appendChild(b);
+      gr.kolommen.forEach(function (kol) {
+        var k = document.createElement('div'); k.className = 'lay-kol';
+        k.innerHTML = '<div class="lay-kolkop">' + esc(kol[0]) + '</div>';
+        kol[1].forEach(function (it) {
+          var b = document.createElement('button'); b.type = 'button';
+          b.setAttribute('data-tab', it[0]); b.textContent = it[1];
+          b.onclick = function (e) { e.stopPropagation(); sluitDrops(); swT(it[0], it[1]); };
+          k.appendChild(b);
+        });
+        drop.appendChild(k);
       });
-      kop.onclick = function (e) { e.stopPropagation(); var open = !drop.classList.contains('open'); sluitDrops(); if (open) drop.classList.add('open'); };
+      kop.onclick = function (e) {
+        e.stopPropagation(); var open = !drop.classList.contains('open'); sluitDrops();
+        if (!open) return;
+        drop.style.left = '0px'; drop.classList.add('open'); kop.setAttribute('aria-expanded', 'true');
+        // breed menu binnen het scherm houden
+        var r = drop.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 12);
+        if (over > 0) drop.style.left = -Math.min(over, Math.max(0, r.left - 12)) + 'px';
+      };
       wrap.appendChild(kop); wrap.appendChild(drop);
       nav.insertBefore(wrap, spacer);
     });
     document.addEventListener('click', sluitDrops);
     nav.querySelectorAll(':scope > button[data-tab]').forEach(function (b) { b.onclick = function () { swT(b.getAttribute('data-tab'), b.textContent); }; });
+    bouwZoek();
   }
-  function sluitDrops() { document.querySelectorAll('.lay-drop.open').forEach(function (d) { d.classList.remove('open'); }); }
+  function sluitDrops() {
+    document.querySelectorAll('.lay-drop.open').forEach(function (d) { d.classList.remove('open'); });
+    document.querySelectorAll('.lay-kop[aria-expanded="true"]').forEach(function (k) { k.setAttribute('aria-expanded', 'false'); });
+  }
+  // ---------- Zoekvenster (v0.70.0): scherm of medewerker, ⌘K / Ctrl+K ----------
+  var zkRijen = [], zkKies = 0;
+  function zkPlat(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function zkSchermen() {
+    var l = LOS.map(function (x) { return { tab: x[0], naam: x[1], groep: '', extra: x[2] }; });
+    GROEPEN.forEach(function (gr) { gr.kolommen.forEach(function (k) { k[1].forEach(function (x) { l.push({ tab: x[0], naam: x[1], groep: gr.label, extra: x[2] }); }); }); });
+    l.push({ tab: 'help', naam: 'Help', groep: '', extra: 'uitleg handleiding nieuw' });
+    return l.filter(function (x) { var b = document.querySelector('.nav button[data-tab="' + x.tab + '"]'); return b && b.style.display !== 'none'; });
+  }
+  function zkRecent() { try { var r = JSON.parse(localStorage.getItem('hr-recent') || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+  function zkOnthoud(tab) { if (tab === 'overview' || tab === 'help') return; try { localStorage.setItem('hr-recent', JSON.stringify([tab].concat(zkRecent().filter(function (t) { return t !== tab; })).slice(0, 6))); } catch (e) { /* zonder opslag geen geheugen */ } }
+  function zkTeken() {
+    var q = zkPlat(g('zk-in').value).trim(), w = q.split(/\s+/).filter(Boolean), alle = zkSchermen(), h = '';
+    var past = function (t) { return w.every(function (x) { return t.indexOf(x) > -1; }); };
+    var pastBegin = function (t) { return w.every(function (x) { return (' ' + t).indexOf(' ' + x) > -1; }); }; // zoekwoorden alleen vanaf het woordbegin ('zoe' is Zoë, niet onderzoek)
+    zkRijen = []; zkKies = 0;
+    var blok = function (titel, rijen) {
+      if (!rijen.length) return;
+      h += '<div class="zk-kop">' + titel + '</div>';
+      rijen.forEach(function (r) { h += '<button type="button" class="zk-r" data-zk="' + zkRijen.length + '"><span>' + esc(r.naam) + '</span><small>' + esc(r.groep) + '</small></button>'; zkRijen.push(r); });
+    };
+    if (!w.length) blok('Laatst gebruikt', zkRecent().map(function (t) { return alle.filter(function (x) { return x.tab === t; })[0]; }).filter(Boolean));
+    else {
+      var opNaam = alle.filter(function (x) { return past(zkPlat(x.naam)); });
+      blok('Schermen', opNaam.concat(alle.filter(function (x) { return opNaam.indexOf(x) < 0 && pastBegin(zkPlat(x.naam + ' ' + x.groep + ' ' + x.extra)); })).slice(0, 8));
+      if (q.length > 1) blok('Medewerkers', medewerkers.filter(function (m) { return past(zkPlat(m.naam)); }).slice(0, 8).map(function (m) { return { mw: m, naam: m.naam, groep: m.winkelNaam || '' }; }));
+    }
+    g('zk-res').innerHTML = h || '<div class="zk-leeg">' + (w.length ? 'Niets gevonden.' : 'Typ een scherm, onderwerp of naam van een medewerker.') + '</div>';
+    zkMarkeer();
+  }
+  function zkMarkeer() { g('zk-res').querySelectorAll('.zk-r').forEach(function (b, i) { b.classList.toggle('sel', i === zkKies); if (i === zkKies) b.scrollIntoView({ block: 'nearest' }); }); }
+  function zkOpen() { sluitDrops(); g('zk-in').value = ''; zkTeken(); g('zk-venster').classList.add('open'); g('zk-in').focus(); }
+  function zkDicht() { g('zk-venster').classList.remove('open'); }
+  function zkGa(i) { var r = zkRijen[i]; if (!r) return; zkDicht(); if (r.mw) window.openDossier(r.mw.naam, r.mw.email, r.mw.id); else swT(r.tab, r.naam); }
+  function bouwZoek() {
+    if (!/Mac|iPhone|iPad/.test(navigator.platform || '')) g('zk-toets').textContent = 'Ctrl K';
+    g('zk-knop').onclick = function (e) { e.stopPropagation(); zkOpen(); };
+    g('zk-in').oninput = zkTeken;
+    g('zk-in').onkeydown = function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (zkRijen.length) { zkKies = (zkKies + (e.key === 'ArrowDown' ? 1 : -1) + zkRijen.length) % zkRijen.length; zkMarkeer(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); zkGa(zkKies); }
+    };
+    g('zk-res').onclick = function (e) { var b = e.target.closest('.zk-r'); if (b) zkGa(+b.getAttribute('data-zk')); };
+    g('zk-venster').onclick = function (e) { if (e.target === this) zkDicht(); };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { sluitDrops(); zkDicht(); return; }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') {
+        // niet tijdens het inloggen, voor de keuken of over een open formulier heen
+        if (g('login').classList.contains('show') || g('zk-knop').style.display === 'none' || document.querySelector('.mo.open')) return;
+        e.preventDefault(); if (g('zk-venster').classList.contains('open')) zkDicht(); else zkOpen();
+      }
+    });
+  }
   function swT(tab, label) {
+    zkOnthoud(tab);
     document.querySelectorAll('.tc').forEach(function (el) { el.classList.remove('active'); });
     document.querySelectorAll('.nav button').forEach(function (el) { el.classList.remove('active'); });
     document.querySelectorAll('.lay-kop').forEach(function (el) { el.classList.remove('kop-actief'); });
