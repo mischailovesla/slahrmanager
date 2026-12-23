@@ -155,18 +155,22 @@ function verwerk(usersLijst, contractsLijst, typeNamen) {
 
 // Cache per function-instance (10 min, zoals CacheService in Apps Script)
 let _cache = { t: 0, v: null };
-async function getMedewerkers(forceer) {
-  if (!forceer && _cache.v && _cache.t > Date.now()) return _cache.v;
-  let users;
-  try { users = await sbGet('users'); }
+let _medBezig = null; // v0.71.0: gelijktijdige aanvragen delen één ophaalactie
+function getMedewerkers(forceer) {
+  if (!forceer && _cache.v && _cache.t > Date.now()) return Promise.resolve(_cache.v);
+  if (forceer) return haalMedewerkers(); // na een wijziging nooit een al lopende (oudere) aanvraag hergebruiken
+  if (!_medBezig) _medBezig = haalMedewerkers().finally(() => { _medBezig = null; });
+  return _medBezig;
+}
+async function haalMedewerkers() {
+  // v0.71.0: de drie lijsten tegelijk in plaats van na elkaar. Alleen 'users' is onmisbaar.
+  const zacht = (pad) => sbGet(pad).catch(e => { console.warn(pad + ':', e.message); return []; });
+  let users, cons, ct;
+  try { [users, cons, ct] = await Promise.all([sbGet('users'), zacht('contracts'), zacht('contract_types')]); }
   catch (e) { if (_cache.v) { console.warn('Shiftbase storing, laatst bekende lijst gebruikt:', e.message); _cache.t = Date.now() + 120000; return _cache.v; } throw e; }
-  let cons = [], typeNamen = {};
-  try { cons = await sbGet('contracts'); } catch (e) { console.warn('contracts:', e.message); }
   // Contracttypen (Bepaalde tijd / Onbepaalde tijd / Oproep ...) - id -> naam
-  try {
-    const ct = await sbGet('contract_types');
-    for (const rec of ct || []) { const x = (rec && rec.ContractType) || rec || {}; if (x.id) typeNamen[String(x.id)] = String(x.name || '').trim(); }
-  } catch (e) { console.warn('contract_types:', e.message); }
+  const typeNamen = {};
+  for (const rec of ct || []) { const x = (rec && rec.ContractType) || rec || {}; if (x.id) typeNamen[String(x.id)] = String(x.name || '').trim(); }
   const med = verwerk(users, cons, typeNamen);
   _cache = { t: Date.now() + 600000, v: med };
   return med;

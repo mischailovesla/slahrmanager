@@ -8,6 +8,12 @@ const { AANZEG_VENSTER_DAGEN } = require('./_lib/config');
 const { parseNLDatum, dagenTot } = require('./_lib/util');
 
 exports.handler = beveiligd('overzicht', async () => {
+  // v0.71.0: onderdelen die niet op elkaar hoeven te wachten starten meteen. Lukt er één niet, dan blijft alleen dat onderdeel leeg.
+  const los = (p, wat) => p.catch(e => { console.warn(wat + ':', e.message); return null; });
+  const nuNL = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' })), isoNu = nuNL.getFullYear() + '-' + String(nuNL.getMonth() + 1).padStart(2, '0') + '-' + String(nuNL.getDate()).padStart(2, '0');
+  const alleOntslagP = los(S.getOntslag(true), 'opgezegd'), medP = los(require('./_lib/shiftbase').getMedewerkers(), 'week (Shiftbase)'),
+    ketenP = los((async () => (await require('./_lib/auth').admin().from('hr_signaleringen').select('details').eq('check', 'contractketen').order('tijdstip', { ascending: false }).limit(1)).data)(), 'week (proeftijd)'),
+    smP = los(require('./_lib/storemanagers').laad(), 'storemanagers'), onbP = los(require('./_lib/nieuwemw').onboardingOverzicht(isoNu), 'onboarding');
   const [loon, ontslag, som, opl] = await Promise.all([S.getLoonheffing(), S.getOntslag(), S.getSommatie(), S.getOverplaatsing()]);
 
   const isVerzonden = s => s && (s.indexOf('Verzonden') === 0 || s.indexOf('Verstuurd') === 0);
@@ -22,11 +28,13 @@ exports.handler = beveiligd('overzicht', async () => {
   const recentIndienst = d => { const v = parseNLDatum(String(d.verzenddatum || String(d.status || '').replace(/^\D*/, '')).split(' ')[0]); const n = v ? dagenTot(v) : null; return n !== null && n >= -VENSTER; };
   const indienstMist = d => d.ontvangen === 'Ja' && !d.docUrl2 && recentIndienst(d);
   // v0.54.2: ontslag/aanzegging ná (of rond) de uitnodiging → loonheffing niet meer nodig, niet tonen
-  let OG = null; try { const O = require('./_lib/opgezegd'); const k = O.kaart(await S.getOntslag(true)); OG = r => O.na(k, r, O.uitnodiging(r)); } catch (e) { console.warn('opgezegd:', e.message); }
+  let OG = null; try { const O = require('./_lib/opgezegd'); const alle = await alleOntslagP, k = alle && O.kaart(alle); if (k) OG = r => O.na(k, r, O.uitnodiging(r)); } catch (e) { console.warn('opgezegd:', e.message); }
   const loonOpen = loon.filter(d => ((d.mahdia !== 'Ja' && !d.salaris && ((isVerzonden(d.status) && (d.ontvangen !== 'Ja' || recent(d))) || d.herinnering)) || indienstMist(d)) && !(OG && d.ontvangen !== 'Ja' && OG(d)));
-  await require('./_lib/indienstcontrole').controleer(loonOpen); // v0.35.2: controle indiensttredingsformulier
+  const controleP = require('./_lib/indienstcontrole').controleer(loonOpen); // v0.35.2: controle indiensttredingsformulier
+  controleP.catch(() => {}); // de fout komt hieronder alsnog bij 'await controleP'
   const ontslagOpen = ontslag.filter(d => d.mahdia !== 'Ja' && !d.salaris && ((isVerzonden(d.status) && (d.ondertekend !== 'Ja' || recent(d))) || d.herinnering));
   try { const ctl = await require('./_lib/dossiercontrole').laad(ontslag); ontslagOpen.forEach(r => { if (ctl[r.rij]) r.controle = ctl[r.rij]; }); } catch (e) { console.warn('dossiercontrole:', e.message); } // v0.27.2
+  await controleP;
   const somOpen = som.filter(d => d.verwerkt !== 'Ja');
   const oplOpen = opl.filter(d => isVerzonden(d.status) && d.ondertekend !== 'Ja');
 
@@ -72,7 +80,7 @@ exports.handler = beveiligd('overzicht', async () => {
   const wegNaam = new Set();
   for (const d of ontslag) { const e = parseNLDatum(d.einddatum); if (inWeek(e)) { week.push({ datum: iso(e), soort: 'laatste', naam: d.naam, email: d.email || '', winkel: '' }); wegNaam.add(normNaam(d.naam)); } }
   try {
-    const med = await require('./_lib/shiftbase').getMedewerkers();
+    const med = await medP || [];
     for (const m of med) {
       const s = parseNLDatum(m.indienst); if (inWeek(s)) week.push({ datum: iso(s), soort: 'start', naam: m.naam, email: m.email || '', winkel: m.winkelNaam || '' });
       const c = parseNLDatum(m.contractEinde); if (inWeek(c) && !wegNaam.has(normNaam(m.naam))) week.push({ datum: iso(c), soort: 'contract', naam: m.naam, email: m.email || '', winkel: m.winkelNaam || '' });
@@ -81,19 +89,17 @@ exports.handler = beveiligd('overzicht', async () => {
     week.forEach(w => { if (!w.winkel) w.winkel = winkelVan[normNaam(w.naam)] || ''; });
   } catch (e) { console.warn('week (Shiftbase):', e.message); }
   try {
-    const { data } = await require('./_lib/auth').admin().from('hr_signaleringen').select('details').eq('check', 'contractketen').order('tijdstip', { ascending: false }).limit(1);
+    const data = await ketenP;
     const gev = (data && data[0] && data[0].details && data[0].details.gevonden) || [];
     for (const g of gev) if (g.soort === 'proeftijd') { const p = parseNLDatum(g.proeftijdEinde); if (inWeek(p)) week.push({ datum: iso(p), soort: 'proeftijd', naam: g.naam, email: g.email || '', winkel: g.winkel || '' }); }
   } catch (e) { console.warn('week (proeftijd):', e.message); }
   week.sort((a, b) => a.datum.localeCompare(b.datum) || a.soort.localeCompare(b.soort) || a.naam.localeCompare(b.naam, 'nl'));
 
   // v0.62.0: verjaardagen + ingeplande/aangevraagde vakantie van store managers (rechterkolom)
-  let storeManagers = null;
-  try { storeManagers = await require('./_lib/storemanagers').laad(); } catch (e) { console.warn('storemanagers:', e.message); }
+  const storeManagers = await smP;
 
   // v0.68.0: lopende onboarding via 'Nieuwe medewerker', met de volgende stap
-  let onboarding = null;
-  try { onboarding = await require('./_lib/nieuwemw').onboardingOverzicht(iso(vandaag)); } catch (e) { console.warn('onboarding:', e.message); }
+  const onboarding = await onbP;
 
   return {
     onboarding, week, storeManagers, vandaag: iso(vandaag),

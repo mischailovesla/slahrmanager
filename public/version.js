@@ -2,6 +2,11 @@
 // Bij elke oplevering: bovenaan een nieuw item toevoegen (nummer, datum, titel, punten in gewone taal voor HR).
 // HR_VERSIE (badge en voettekst) komt automatisch uit het bovenste item; package.json volgt het nummer.
 window.HR_VERSIES = [
+  { nummer: '0.71.0', datum: '23-12-2026', titel: 'Dashboard laadt sneller', punten: [
+    'Het <b>Overzicht</b> toont de taken meteen met de laatst bekende stand. De contracttaken worden daarna bijgewerkt uit Shiftbase; zolang dat loopt, staat het boven de lijst.',
+    '<b>Overzicht</b> en <b>dossier</b> halen hun onderdelen nu tegelijk op in plaats van na elkaar.',
+    'Onder de takenlijst staat weer hoeveel afgehandelde taken er verborgen zijn. Dat aantal ontbrak sinds versie 0.67.14.'
+  ] },
   { nummer: '0.70.0', datum: '23-12-2026', titel: 'Overzichtelijker menu en zoeken', punten: [
     'Het menu is ingedeeld op wat je komt doen: <b>In & uit dienst</b>, <b>Loon & verlof</b>, <b>Gesprekken & brieven</b>, <b>Cijfers</b> en <b>Beheer</b>. Binnen elk menu staan de schermen onder kopjes. Er is geen scherm verdwenen.',
     '<b>Scorekaart</b> en <b>Winkelprestaties</b> staan nu onder Cijfers, <b>Signaleringen</b> en <b>Shiftbase-templates</b> onder Beheer.',

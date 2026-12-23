@@ -301,8 +301,8 @@
     setInterval(function () { g('top-dt').textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }, 1000);
     if (ik.rol === 'keuken') { keukenWeergave(ik); return; }
     zetDossierZoek();
+    laadMedewerkers(false); // v0.71.0: tegelijk met het Overzicht, niet erna
     await laadOverzicht();
-    laadMedewerkers(false);
   }
   // v0.25.8: Jop (rol keuken) ziet alleen de takenlijst met keukenmedewerkers
   function keukenWeergave(ik) {
@@ -3956,12 +3956,26 @@
   function normN(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
   // ---------- Takenlijst (Overzicht) ----------
   var tkData = null, tkFilter = 'alle';
+  // v0.71.0: de eerste keer komt er meteen een snelle lijst (laatst bekende stand, alleen onze database); de volledige lijst vervangt hem zodra die er is.
+  var tkRonde = 0, tkGedaan = {};
   window.laadTaken = async function (live) {
     var el = g('tk-lijst'); if (!el) return;
+    var ronde = ++tkRonde, start = Date.now(), klaar = false, eerste = !tkData && !live;
     el.innerHTML = '<div class="leeg grijs">' + (live ? 'Checks draaien (Shiftbase)… dit duurt even' : 'Taken laden…') + '</div>';
+    // wat tijdens het laden al is afgehandeld, niet opnieuw tonen
+    var zet = function (d) {
+      d.taken = d.taken.filter(function (t) { return !(tkGedaan[t.sleutel] >= start); });
+      d.aantallen = { rood: 0, oranje: 0, grijs: 0 }; d.taken.forEach(function (t) { d.aantallen[t.urgentie]++; });
+      tkData = d; renderTaken();
+    };
+    if (eerste) api('/api/taken?snel=1').then(function (s) { if (s.success && !klaar && ronde === tkRonde) { s.bezig = true; zet(s); } });
     var d = await api('/api/taken' + (live ? '?live=1' : ''));
-    if (!d.success) { el.innerHTML = '<div class="leeg grijs">' + esc(d.bericht) + '</div>'; return; }
-    tkData = d; renderTaken();
+    klaar = true; if (ronde !== tkRonde) return; // er loopt al een nieuwere aanvraag
+    if (!d.success) {
+      if (eerste && tkData) { tkData.bezig = false; tkData.bijwerkFout = d.bericht; renderTaken(); return; }
+      el.innerHTML = '<div class="leeg grijs">' + esc(d.bericht) + '</div>'; return;
+    }
+    zet(d);
   };
   function tkKnop(a, t) {
     if (window._ikRol === 'keuken') return ''; // keukenrol: geen dossier/brieven, alleen afhandelen
@@ -3973,6 +3987,7 @@
   }
   // Taak ter plekke weghalen (geen herlaad = geen springend beeld); tellers bijwerken
   function tkWeg(rij, sleutel, verborgen) {
+    if (sleutel) tkGedaan[sleutel] = Date.now();
     if (tkData) { var idx = tkData.taken.findIndex(function (x) { return x.sleutel === sleutel; }); if (idx > -1) { tkData.aantallen[tkData.taken[idx].urgentie]--; tkData.taken.splice(idx, 1); if (verborgen) tkData.verborgen = (tkData.verborgen || 0) + 1; } }
       if (rij) { rij.style.transition = 'opacity .25s, max-height .3s'; rij.style.overflow = 'hidden'; rij.style.maxHeight = rij.offsetHeight + 'px'; requestAnimationFrame(function () { rij.style.opacity = '0'; rij.style.maxHeight = '0'; rij.style.paddingTop = '0'; rij.style.paddingBottom = '0'; }); setTimeout(function () { renderTaken(); }, 320); }
   }
@@ -4089,8 +4104,9 @@
       h += groep.slice(0, open ? groep.length : max).map(tkRij).join('');
       if (groep.length > max) h += '<button type="button" class="tk-meer" data-tk-groep="' + tt.k + '">' + (open ? 'Minder tonen' : 'Toon alle ' + groep.length + ' (' + (groep.length - max) + ' meer)') + '</button>';
     });
-    el.innerHTML = h || '<div class="leeg grijs">✓ Niets te doen' + (tkFilter !== 'alle' || tkThemaSel || winkelFilter() ? ' in deze selectie' : '') + '</div>';
-    g('tk-voet').textContent = (d.live ? 'Verse stand uit de checks. ' : 'Stand van de laatste automatische checks (↻ Verse stand draait ze nu). ') + (d.verborgen ? d.verborgen + ' afgehandeld verborgen. ' : '') + (d.buiten && d.buiten.dataHygiene ? d.buiten.dataHygiene + ' onvolledige Shiftbase-profielen staan niet hier maar in het maandrapport (1e van de maand) en bij Signaleringen. ' : '') + (d.fouten && d.fouten.length ? 'Fouten: ' + d.fouten.join('; ') : '');
+    var melding = d.bezig ? '<div class="tk-bezig"><span class="sp"></span> Laatst bekende stand. Contracttaken worden bijgewerkt uit Shiftbase…</div>' : d.bijwerkFout ? '<div class="tk-bezig fout">Bijwerken is niet gelukt, dit is de laatst bekende stand. Klik op ↻ Verse stand om het opnieuw te proberen.</div>' : '';
+    el.innerHTML = melding + (h || (d.bezig ? '' : '<div class="leeg grijs">✓ Niets te doen' + (tkFilter !== 'alle' || tkThemaSel || winkelFilter() ? ' in deze selectie' : '') + '</div>'));
+    g('tk-voet').textContent = (d.live ? 'Verse stand uit de checks. ' : 'Stand van de laatste automatische checks (↻ Verse stand draait ze nu). ') + (d.vers === false && !d.snel ? 'Contracttaken: stand van de ochtendcontrole, want Shiftbase reageerde niet op tijd. ' : '') + (d.verborgen ? d.verborgen + ' afgehandeld verborgen. ' : '') + (d.buiten && d.buiten.dataHygiene ? d.buiten.dataHygiene + ' onvolledige Shiftbase-profielen staan niet hier maar in het maandrapport (1e van de maand) en bij Signaleringen. ' : '') + (d.fouten && d.fouten.length ? 'Fouten: ' + d.fouten.join('; ') : '');
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-tk-groep]'); if (!b) return; var k = b.getAttribute('data-tk-groep'); tkOpenGroep[k] = !tkOpenGroep[k]; renderTaken(); });
   document.addEventListener('click', async function (e) {

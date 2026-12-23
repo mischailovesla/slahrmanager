@@ -259,12 +259,13 @@ async function uitAcademy() {
   return t;
 }
 
-async function uitChecklists() {
+async function uitChecklists(snel) {
   const t = [];
   try {
     const { data } = await admin().from('hr_checklists').select('id,type,naam,email,winkel,items,gestart_op,medewerker_id').is('afgerond_op', null).limit(500);
     // v0.45.1: staat iemand met een open offboarding niet meer in Shiftbase (verwijderd), dan is "einddatum in Shiftbase" geregeld → automatisch afvinken
-    let sb = null; try { sb = await require('./_lib/shiftbase').getMedewerkers(false); } catch (e) { sb = null; }
+    // v0.71.0: bij de snelle eerste lijst geen Shiftbase, dus ook niets automatisch afvinken of afronden
+    let sb = null; if (!snel) try { sb = await require('./_lib/shiftbase').getMedewerkers(false); } catch (e) { sb = null; }
     const { normNaam: nn } = require('./_lib/util');
     const inSB = c => (sb || []).some(m => (c.medewerker_id && String(m.id) === String(c.medewerker_id)) || (c.email && String(m.email || '').toLowerCase() === String(c.email).toLowerCase()) || nn(m.naam) === nn(c.naam));
     for (const c of data || []) {
@@ -304,6 +305,16 @@ async function uitChecklists() {
   return t;
 }
 
+async function afgehandeld() {
+  const { data } = await admin().from('hr_taken_afgehandeld').select('sleutel,tot').gt('tot', new Date().toISOString()).limit(2000);
+  return data || [];
+}
+// Taken die niet uit de checks komen; tegelijk opgehaald, in vaste volgorde teruggegeven
+async function losseTaken(snel) {
+  const l = await Promise.all([uitDatabase(), uitChecklists(snel), uitCheckins(), uitGesprekken(), uitMtoActies()].concat(snel ? [] : [uitVerblijf(), uitAcademy(), uitWinkelprestaties()])); // v0.61.0
+  return [].concat(...l);
+}
+
 exports.handler = beveiligd('taken', async (event, g) => {
   if (event.httpMethod === 'POST') {
     const p = body(event);
@@ -318,27 +329,33 @@ exports.handler = beveiligd('taken', async (event, g) => {
   }
   const qs = event.queryStringParameters || {};
   const live = qs.live === '1';
-  const [runs, vers] = await Promise.all([laatsteRuns(), live ? null : verseContracten()]);
-  if (!live) voegVersToe(runs, vers, new Date().toISOString());
-  let taken = [];
+  // v0.71.0: ?snel=1 = alleen onze eigen database (geen Shiftbase, Academy of winkelcijfers). Het Overzicht toont die lijst meteen en vervangt hem door de volledige.
+  const snel = !live && qs.snel === '1';
   const fouten = [];
+  const veilig = (p, wat) => p.catch(e => { if (wat) fouten.push(wat + ': ' + e.message); return null; });
+  // Alles wat niet op elkaar hoeft te wachten tegelijk ophalen
+  const losP = live ? null : losseTaken(snel);
+  if (losP) losP.catch(() => {}); // de fout komt hieronder alsnog bij 'await losP'
+  const vertrekP = live ? null : veilig(require('./_lib/signaleringen').vertrekkers(), 'ontslagdossiers'), loonP = live ? null : veilig(S.getLoonheffing()), wegP = live ? null : veilig(afgehandeld());
+  const [runs, vers] = await Promise.all([laatsteRuns(), live || snel ? null : verseContracten()]);
+  const versGelukt = live || (!snel && voegVersToe(runs, vers, new Date().toISOString()));
+  let taken = [];
   if (live) {
     const sig = require('./_lib/signaleringen');
     await Promise.all(LIVE_CHECKS.map(async naam => { try { const rap = await sig.draai(naam, true, 'verse stand · ' + g.email); /* v0.27.1: verse stand bewaren (droogloop, geen mails) */ runs[naam] = { tijd: new Date().toISOString(), gevonden: rap.gevonden || [] }; } catch (e) { fouten.push(naam + ': ' + e.message); } }));
   }
   // Wie al bij Ontslag & aanzegging staat (einddatum vandaag of later) krijgt geen contract-/keten-/proeftijd-/oproep-/aanwezigheidstaken meer
   const OVERBODIG_BIJ_ONTSLAG = new Set(['contractketen', 'aanzegtermijnen', 'oproepaanbod', 'stille-afwezigen', 'weekend-beschikbaarheid']);
-  let vertrek = null;
-  try { vertrek = await require('./_lib/signaleringen').vertrekkers(); } catch (e) { fouten.push('ontslagdossiers: ' + e.message); }
+  const [vertrek, loonRijen] = await Promise.all([vertrekP || veilig(require('./_lib/signaleringen').vertrekkers(), 'ontslagdossiers'), loonP || veilig(S.getLoonheffing())]);
   const VT = require('./_lib/signaleringen').vertrekt;
   // De checks draaien een paar keer per dag; wat sindsdien al is afgehandeld mag niet als taak blijven staan.
   // Nieuwe medewerkers: wie inmiddels in het loonheffingsoverzicht staat (uitnodiging verstuurd, handmatig of automatisch) valt weg.
   let loonAl = null;
-  try { const { normNaam: nn } = require('./_lib/util'); loonAl = new Set(); (await S.getLoonheffing()).forEach(r => { if (r.email) loonAl.add('e:' + String(r.email).trim().toLowerCase()); if (r.naam) loonAl.add('n:' + nn(r.naam)); }); loonAl.nn = nn; } catch (e) { loonAl = null; }
+  try { const { normNaam: nn } = require('./_lib/util'); loonAl = new Set(); loonRijen.forEach(r => { if (r.email) loonAl.add('e:' + String(r.email).trim().toLowerCase()); if (r.naam) loonAl.add('n:' + nn(r.naam)); }); loonAl.nn = nn; } catch (e) { loonAl = null; }
   const loonVerstuurd = x => loonAl && ((x.email && loonAl.has('e:' + String(x.email).trim().toLowerCase())) || (x.naam && loonAl.has('n:' + loonAl.nn(x.naam))));
   // v0.35.6: loonheffingsverklaring inmiddels ontvangen (na de laatste check-run)? Dan geen 'niet ontvangen'-taak meer.
   let loonBinnen = null;
-  try { const { normNaam: nn2 } = require('./_lib/util'); loonBinnen = new Set(); (await S.getLoonheffing()).filter(r => r.ontvangen === 'Ja' || r.salaris || r.mahdia === 'Ja').forEach(r => { if (r.email) loonBinnen.add('e:' + String(r.email).trim().toLowerCase()); if (r.naam) loonBinnen.add('n:' + nn2(r.naam)); }); loonBinnen.nn = nn2; } catch (e) { loonBinnen = null; }
+  try { const { normNaam: nn2 } = require('./_lib/util'); loonBinnen = new Set(); loonRijen.filter(r => r.ontvangen === 'Ja' || r.salaris || r.mahdia === 'Ja').forEach(r => { if (r.email) loonBinnen.add('e:' + String(r.email).trim().toLowerCase()); if (r.naam) loonBinnen.add('n:' + nn2(r.naam)); }); loonBinnen.nn = nn2; } catch (e) { loonBinnen = null; }
   const loonOntvangen = x => loonBinnen && ((x.email && loonBinnen.has('e:' + String(x.email).trim().toLowerCase())) || (x.naam && loonBinnen.has('n:' + loonBinnen.nn(x.naam))));
   // v0.34.7: datakwaliteit (Shiftbase aanvullen) hoort niet in 'Te doen' — die staat in het maandrapport en bij Signaleringen.
   // Alleen het aantal gaat mee, voor één regel in de voettekst.
@@ -359,7 +376,7 @@ exports.handler = beveiligd('taken', async (event, g) => {
   // Alleen weergave: t.winkel blijft leeg, zodat deze HR-taken niet naar de keukenrol verschuiven.
   try {
     const zonder = taken.filter(t => (t.bron === 'loonheffing-herinneringen' || t.bron === 'korting-herinneringen') && t.naam && !t.winkel);
-    if (zonder.length) {
+    if (zonder.length && !snel) {
       const { normNaam: nn3 } = require('./_lib/util'), wk = {};
       (await require('./_lib/shiftbase').getMedewerkers(false) || []).forEach(m => { if (m.winkelNaam) wk[nn3(m.naam)] = m.winkelNaam; });
       for (const t of zonder) { const w = wk[nn3(t.naam)]; if (w && t.sub && t.sub.indexOf(t.naam + ' · ') === 0) t.sub = t.naam + ' · ' + w + t.sub.slice(t.naam.length); }
@@ -393,20 +410,14 @@ exports.handler = beveiligd('taken', async (event, g) => {
         if (a.advies === 'niet') { t.urgentie = 'rood'; const pd = (t.sub.match(/proeftijd t\/m (\d{2}-\d{2}-\d{4})/) || [])[1]; t.titel = 'Store manager adviseert: stoppen in de proeftijd — brief ' + (pd ? 'uiterlijk ' + pd + ' bij de medewerker' : 'vóór het einde van de proeftijd'); } }
     }
   } catch (e) { fouten.push('advies proeftijd: ' + e.message); }
-  taken.push(...await uitDatabase());
-  taken.push(...await uitChecklists());
-  taken.push(...await uitCheckins());
-  taken.push(...await uitGesprekken());
-  taken.push(...await uitMtoActies());
-  taken.push(...await uitVerblijf());
-  taken.push(...await uitAcademy());
-  taken.push(...await uitWinkelprestaties()); // v0.61.0
+  taken.push(...await (losP || losseTaken(false)));
   // afgehandelde items verbergen
   let verborgen = 0;
   try {
-    const { data } = await admin().from('hr_taken_afgehandeld').select('sleutel,tot').gt('tot', new Date().toISOString()).limit(2000);
+    const data = await (wegP || afgehandeld());
     const weg = new Set((data || []).map(r => r.sleutel));
-    const voor = taken.length; taken = taken.filter(t => !weg.has(t.sleutel) && !weg.has(String(t.sleutel || '').replace(/^(verlengingen\|.*\|)(\d{4}-\d{2}-\d{2})$/, (_, a, d) => a + require('./_lib/util').isoPlus(d, 1)))); // v0.67.14: ook afgehandeld onder de oude einddatum verborgen = voor - taken.length;
+    const voor = taken.length; taken = taken.filter(t => !weg.has(t.sleutel) && !weg.has(String(t.sleutel || '').replace(/^(verlengingen\|.*\|)(\d{4}-\d{2}-\d{2})$/, (_, a, d) => a + require('./_lib/util').isoPlus(d, 1)))); // v0.67.14: ook afgehandeld onder de oude einddatum
+    verborgen = voor - taken.length;
   } catch (e) { /* migratie 0007 nog niet gedraaid */ }
   // v0.25.8: keukentaken alleen bij Jop (rol 'keuken'); HR ziet alles behalve de keuken
   const keukenRol = g.rol === 'keuken', isKeuken = t => /keuken/i.test(String(t.winkel || ''));
@@ -416,7 +427,7 @@ exports.handler = beveiligd('taken', async (event, g) => {
   const vandaagIso = overDagen(0), sorteer = t => t.datum || (t.urgentie === 'rood' ? vandaagIso : '9999');
   taken.sort((a, b) => sorteer(a).localeCompare(sorteer(b)) || rang[a.urgentie] - rang[b.urgentie] || String(a.naam || '').localeCompare(String(b.naam || ''), 'nl'));
   const stand = Object.keys(runs).filter(k => ALLE_CHECKS.includes(k)).map(k => ({ check: k, tijd: stempelNL(runs[k].tijd), aantal: (runs[k].gevonden || []).length }));
-  return { taken, aantallen: { rood: taken.filter(t => t.urgentie === 'rood').length, oranje: taken.filter(t => t.urgentie === 'oranje').length, grijs: taken.filter(t => t.urgentie === 'grijs').length }, verborgen, stand, live, fouten, buiten };
+  return { taken, aantallen: { rood: taken.filter(t => t.urgentie === 'rood').length, oranje: taken.filter(t => t.urgentie === 'oranje').length, grijs: taken.filter(t => t.urgentie === 'grijs').length }, verborgen, stand, live, snel, vers: !!versGelukt, fouten, buiten };
 });
 exports._uitCheck = uitCheck; // tests
 exports._isoVan = isoVan;

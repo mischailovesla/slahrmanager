@@ -435,3 +435,5 @@ td .lay-sub.cel-kort{max-width:200px}
 .nm-grid{grid-template-columns:minmax(440px,520px) minmax(0,1fr)}@media(max-width:1250px){.nm-grid{grid-template-columns:1fr}}
 .nm-grid .fg input[type=number]{width:100%}
 #nm-lijst td.nm-acties{white-space:normal;min-width:200px;line-height:2.5}#nm-lijst td.nm-acties .btn{white-space:nowrap}
+/* v0.71.0: takenlijst toont eerst de laatst bekende stand */
+.tk-bezig{display:flex;align-items:center;gap:10px;padding:10px 24px;font-size:.8rem;color:var(--grijs);background:var(--zand)}.tk-bezig .sp{border-color:rgba(0,0,0,.12);border-top-color:var(--groen);flex:none}.tk-bezig.fout{color:var(--rood)}
